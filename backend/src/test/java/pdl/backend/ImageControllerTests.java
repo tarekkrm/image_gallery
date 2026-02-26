@@ -1,0 +1,105 @@
+package pdl.backend;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
+import org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration;
+import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@EnableAutoConfiguration(exclude = { DataSourceAutoConfiguration.class,
+		DataSourceTransactionManagerAutoConfiguration.class, HibernateJpaAutoConfiguration.class })
+public class ImageControllerTests {
+
+	@MockitoBean
+	private ImageDao imageDAO;
+	@MockitoBean
+	private Image image;
+
+	@Autowired
+	private MockMvc mockMvc;
+
+	@Test
+	public void getImageShouldReturnSuccess() throws Exception {
+		when(imageDAO.retrieve(0)).thenReturn(Optional.ofNullable(image));
+		this.mockMvc.perform(get("/images/0")).andExpect(status().isOk());
+		verify(imageDAO).retrieve(0);
+	}
+
+	@Test
+	public void getImageShouldReturnNotFound() throws Exception {
+		this.mockMvc.perform(get("/images/0")).andExpect((status().isNotFound()));
+	}
+
+	@Test
+	public void addImageShouldReturnSuccess() throws Exception {
+
+		MockMultipartFile file = new MockMultipartFile(
+				"file",
+				"img.jpg",
+				"image/jpeg",
+				"image content".getBytes()
+		);
+
+		this.mockMvc.perform(multipart("/images").file(file)).andExpect(status().isCreated());
+		verify(imageDAO).create(any(Image.class));
+	}
+
+	@Test
+	public void addImageShouldReturnUnsupportedMediaType() throws Exception {
+		MockMultipartFile file = new MockMultipartFile(
+				"file",
+				"file.pdf",
+				"application/pdf",
+				"image content".getBytes()
+		);
+
+		this.mockMvc.perform(multipart("/images").file(file)).andExpect(status().isUnsupportedMediaType());
+
+	}
+
+	@Test
+	public void deleteImagesShouldReturnMethodNotAllowed() throws Exception {
+		// TODO
+	}
+
+	@Test
+	public void deleteImageShouldReturnNotFound() throws Exception {
+		when(imageDAO.retrieve(0L)).thenReturn(Optional.empty());
+		this.mockMvc.perform(delete("/images/0")).andExpect(status().isNotFound());
+		verify(imageDAO, never()).delete(any(Image.class));
+	}
+
+	@Test
+	public void deleteImageShouldReturnSuccess() throws Exception {
+		when(imageDAO.retrieve(1)).thenReturn(Optional.of(image));
+		this.mockMvc.perform(delete("/images/1")).andExpect(status().isNoContent());
+		verify(imageDAO).retrieve(1);
+		verify(imageDAO).delete(image);
+	}
+	
+	@Test
+	public void getImageListShouldReturnSuccess() throws Exception {
+		when(imageDAO.retrieveAll()).thenReturn(new ArrayList<Image>());
+		this.mockMvc.perform(get("/images")).andExpect(status().isOk());
+		verify(imageDAO).retrieveAll();
+	}
+	
+}

@@ -1,0 +1,24 @@
+# --- BACKEND (Java/Maven) ---
+backend/target/
+backend/*.log
+backend/.factorypath
+backend/.project
+backend/.settings/
+backend/.classpath
+
+# --- FRONTEND (Node/Vue) ---
+frontend/node_modules/
+frontend/dist/
+frontend/target/
+frontend/.DS_Store
+frontend/*.log
+frontend/npm-debug.log*
+
+# --- IDE & SYSTEM ---
+.idea/
+.vscode/
+*.iml
+*.swp
+.DS_Store
+Thumbs.db
+.env

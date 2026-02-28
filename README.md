@@ -1,3 +1,3 @@
 # l1e
 
-un fichier .sh est présent pour automatiser la connection a la db la compilation et le déploiement du backend. Il faut cependant configuer l'alias cremi pour qu'il marche
+A .sh file is provided to automate the database connection, backend compilation, and deployment. However, you need to configure the cremi alias for it to work.

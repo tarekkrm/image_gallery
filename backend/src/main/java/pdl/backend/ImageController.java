@@ -81,6 +81,23 @@ public class ImageController {
 
   }
 
+  @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.POST)
+  public ResponseEntity<?> addKeyword(@PathVariable long id,
+                                      @RequestParam String keyword) {
+    if (imageDao.retrieve(id).isEmpty()) {
+      return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+    }
+    if (keyword == null || keyword.trim().isEmpty()) {
+      return ResponseEntity.badRequest().body("Keyword cannot be empty");
+    }
+    try {
+      imageDao.addKeyword(id, keyword.trim());
+      return ResponseEntity.status(HttpStatus.CREATED).build();
+    } catch (Exception e) {
+      return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+    }
+  }
+
   @RequestMapping(value = "/images", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
   @ResponseBody
   public ArrayNode getImageList() {
@@ -88,8 +105,12 @@ public class ImageController {
     ArrayNode nodes = mapper.createArrayNode();// le tableau contenant les metadonnées des photos en json
     Liste_img.forEach(img ->{
       ObjectNode element = mapper.createObjectNode();
-      element.put("name",img.getName());
       element.put("id",img.getId());
+      element.put("name",img.getName());
+
+      ArrayNode keywords = mapper.createArrayNode();
+      img.getKeywords().forEach(keywords::add);
+      element.set("keywords", keywords);
       nodes.add(element);
     });
     return nodes;

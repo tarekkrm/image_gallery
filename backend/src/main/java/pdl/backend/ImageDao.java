@@ -62,7 +62,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
 
     // 3) écrire le fichier image avec cet id
     String filename = id + ".jpg";
-    String outPath = "src/main/resources/images/" + filename;
+    String outPath = "../images/" + filename;
     //TODO define constant for path for reuse
 
     try (FileOutputStream fos = new FileOutputStream(outPath)) {
@@ -90,7 +90,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     this.jdbcTemplate.update("DELETE FROM images WHERE id = ?", id);
 
     // 2) Supprimer le fichier du disque
-    String filepath = "src/main/resources/images/" + id + ".jpg";
+    String filepath = "../images/" + id + ".jpg";
     try {
       Files.deleteIfExists(Paths.get(filepath));
     } catch (IOException e) {
@@ -101,12 +101,37 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     images.remove(id);
   }
 
+  public List<String> getKeywords(final long id) {
+      Image img = images.get(id);
+      if (img == null) return new ArrayList<>();
+      return img.getKeywords();
+  }
+
+  public void addKeyword(final long id, final String keyword) {
+    // Verify that image exists
+    Image img = images.get(id);
+    if (img == null) {
+      throw new RuntimeException("Image introuvable : " + id);
+    }
+
+    // Insert into DB (ignore if the keyword already exists)
+    jdbcTemplate.update(
+      "INSERT INTO image_keywords (image_id, keyword) VALUES (?, ?) ON CONFLICT DO NOTHING",
+      id, keyword
+    );
+
+    // Hashtable Update
+    img.addKeyword(keyword);
+  }
 
   @Override
   public void afterPropertiesSet() throws Exception {
     
-    // Create table
+    // Create images table
     this.jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS images (id bigserial PRIMARY KEY, name character varying(255), type varchar(255))");
+
+    // Create keywords table
+    jdbcTemplate.execute( "CREATE TABLE IF NOT EXISTS image_keywords ( image_id bigint REFERENCES images(id), keyword varchar(255), PRIMARY KEY (image_id, keyword))");
 
     images.clear();
 
@@ -116,7 +141,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
       String name = rs.getString("name");
 
       // Lire le fichier image depuis le disque
-      String filepath = "src/main/resources/images/" + id + ".jpg";
+      String filepath = "../images/" + id + ".jpg";
       byte[] data;
       try {
         data = Files.readAllBytes(Paths.get(filepath));
@@ -128,5 +153,15 @@ public class ImageDao implements Dao<Image>, InitializingBean {
       Image img = new Image(id, name, data);
       images.put(id, img);
     });
+
+      // Charger les mots-clés depuis la BDD
+      jdbcTemplate.query("SELECT image_id, keyword FROM image_keywords", (rs) -> {
+        Long imageId = rs.getLong("image_id");
+        String keyword = rs.getString("keyword");
+        Image img = images.get(imageId);
+        if (img != null) {
+          img.addKeyword(keyword);
+        }
+      });
   }
 }

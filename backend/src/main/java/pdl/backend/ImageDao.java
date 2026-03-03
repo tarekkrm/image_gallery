@@ -9,10 +9,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.nio.file.Path;
 
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Repository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.MediaType;
@@ -28,6 +30,9 @@ public class ImageDao implements Dao<Image>, InitializingBean {
 
   private final Map<Long, Image> images = new HashMap<>();
 
+  @Value("${images.directory:../images}")
+  
+  private String imagesDirPath;
   @Autowired
   private JdbcTemplate jdbcTemplate;
 
@@ -81,26 +86,6 @@ public class ImageDao implements Dao<Image>, InitializingBean {
   public void update(final Image img, final String[] params) {
     // Not used
   }
-
-  @Override
-  public void delete(final Image img) {
-
-    Long id = img.getId();
-    // 1) Supprimer de la base de données
-    this.jdbcTemplate.update("DELETE FROM images WHERE id = ?", id);
-
-    // 2) Supprimer le fichier du disque
-    String filepath = "../images/" + id + ".jpg";
-    try {
-      Files.deleteIfExists(Paths.get(filepath));
-    } catch (IOException e) {
-      throw new RuntimeException("Impossible de supprimer le fichier " + id + ".jpg", e);
-    }
-
-    // 3) Supprimer de la HashMap
-    images.remove(id);
-  }
-
   public List<String> getKeywords(final long id) {
       Image img = images.get(id);
       if (img == null) return new ArrayList<>();
@@ -124,37 +109,112 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     img.addKeyword(keyword);
   }
 
-  @Override
-  public void afterPropertiesSet() throws Exception {
+
+ @Override
+public void delete(final Image img) {
+    this.jdbcTemplate.update("DELETE FROM images WHERE id = ?", img.getId());
     
-    // Create images table
-    this.jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS images (id bigserial PRIMARY KEY, name character varying(255), type varchar(255))");
+    // Utiliser le vrai nom du fichier
+    Path filepath = Paths.get(imagesDirPath).resolve(img.getName()); 
+    try {
+        Files.deleteIfExists(filepath);
+    } catch (IOException e) {
+        throw new RuntimeException("Impossible de supprimer le fichier " + img.getName(), e);
+    }
+    images.remove(img.getId());
+}
 
-    // Create keywords table
-    jdbcTemplate.execute( "CREATE TABLE IF NOT EXISTS image_keywords ( image_id bigint REFERENCES images(id), keyword varchar(255), PRIMARY KEY (image_id, keyword))");
+@Override
+public void afterPropertiesSet() throws Exception {
 
-    images.clear();
+  // 1) Create table if absent
+  jdbcTemplate.execute(
+      "CREATE TABLE IF NOT EXISTS images (" +
+      "id BIGSERIAL PRIMARY KEY, " +
+      "name VARCHAR(255), " +
+      "type VARCHAR(255))"
+  );
+   // Create keywords table
+  jdbcTemplate.execute( "CREATE TABLE IF NOT EXISTS image_keywords ( image_id bigint REFERENCES images(id), keyword varchar(255), PRIMARY KEY (image_id, keyword))");
 
-    // RowMapper simple : transformer chaque ligne SQL en une entrée Map
-      jdbcTemplate.query("SELECT id, name, type FROM images", (rs) -> {
-      Long id = rs.getLong("id");
-      String name = rs.getString("name");
+  // Reset sequence - works on both H2 and PostgreSQL
+  Integer rowCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM images", Integer.class);
+if (rowCount != null && rowCount == 0) {
+    String dbName = jdbcTemplate.getDataSource().getConnection().getMetaData().getDatabaseProductName();
+    if (dbName.toLowerCase().contains("postgresql")) {
+        jdbcTemplate.execute("ALTER SEQUENCE images_id_seq RESTART WITH 1");
+    } else {
+        // H2 or other
+        jdbcTemplate.execute("ALTER TABLE images ALTER COLUMN id RESTART WITH 1");
+    }
+}
+  images.clear();
 
-      // Lire le fichier image depuis le disque
-      String filepath = "../images/" + id + ".jpg";
-      byte[] data;
-      try {
-        data = Files.readAllBytes(Paths.get(filepath));
-      } catch (IOException e) {
-        throw new RuntimeException("Impossible de lire l'image " + id + ".jpg", e);
+  Path imagesDir = Paths.get(imagesDirPath);
+
+  // 2) Raise explicit error if folder doesn't exist (Besoin 1)
+  if (!Files.exists(imagesDir)) {
+    throw new IllegalStateException(
+        "The 'images' directory does not exist at: " + imagesDir.toAbsolutePath() +
+        ". Please create it before starting the server."
+    );
+  }
+
+  // 3) Scan disk -> insert into DB if not already present
+  //    Any filename is accepted (no numeric convention required)
+  try (var stream = Files.list(imagesDir)) {
+    stream
+        .filter(Files::isRegularFile)
+        .filter(p -> isSupportedImage(p.getFileName().toString()))
+        .forEach(p -> {
+
+          String filename = p.getFileName().toString();
+
+          Integer count = jdbcTemplate.queryForObject(
+              "SELECT COUNT(*) FROM images WHERE name = ?",
+              Integer.class,
+              filename
+          );
+
+          if (count != null && count == 0) {
+            jdbcTemplate.update(
+                "INSERT INTO images (name, type) VALUES (?, ?)",
+                filename,
+                getMimeType(filename)
+            );
+          }
+        });
+
+  } catch (IOException e) {
+    throw new RuntimeException("Error scanning images directory", e);
+  }
+
+  // 4) DB -> memory
+  jdbcTemplate.query("SELECT id, name, type FROM images",
+      (rs, rowNum) -> {
+        Long id = rs.getLong("id");
+        String name = rs.getString("name");
+
+        // Use original filename directly to find file on disk
+        Path filePath = imagesDir.resolve(name);
+
+        if (!Files.exists(filePath)) {
+          return null;
+        }
+
+        byte[] data;
+        try {
+          data = Files.readAllBytes(filePath);
+        } catch (IOException e) {
+          return null;
+        }
+
+        Image img = new Image(id, name, data);
+        images.put(id, img);
+        return img;// a voir
       }
-
-      // Créer l'image et la stocker dans la HashMap
-      Image img = new Image(id, name, data);
-      images.put(id, img);
-    });
-
-      // Charger les mots-clés depuis la BDD
+  );
+   // Charger les mots-clés depuis la BDD
       jdbcTemplate.query("SELECT image_id, keyword FROM image_keywords", (rs) -> {
         Long imageId = rs.getLong("image_id");
         String keyword = rs.getString("keyword");
@@ -162,6 +222,20 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         if (img != null) {
           img.addKeyword(keyword);
         }
-      });
+});
+  
+}
+
+private boolean isSupportedImage(final String filename) {
+  String lower = filename.toLowerCase();
+  return lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png");
+}
+
+private String getMimeType(final String filename) {
+  if (filename.toLowerCase().endsWith(".png")) {
+    return MediaType.IMAGE_PNG_VALUE;
   }
+  return MediaType.IMAGE_JPEG_VALUE;
+}
+
 }

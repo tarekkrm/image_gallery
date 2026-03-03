@@ -22,3 +22,6 @@ frontend/npm-debug.log*
 .DS_Store
 Thumbs.db
 .env
+
+# --- Image Folder ---
+images/*

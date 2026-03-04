@@ -1,0 +1,74 @@
+package pdl.backend;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.ByteArrayInputStream; 
+import boofcv.io.image.ConvertBufferedImage;
+import boofcv.struct.image.GrayU8;
+import boofcv.struct.image.GrayF32;
+import boofcv.struct.image.Planar;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
+
+@Service
+public class ImageService{
+    
+    private final ImageDao imageDao;
+    
+    private final DescriptorService descriptorService;
+
+    public ImageService (ImageDao imageDao, DescriptorService descriptorService){
+        this.imageDao = imageDao;
+        this.descriptorService = descriptorService;
+    }
+
+    public void createAndIndex(String name, byte[] data ){
+        //Convert data to GrayU8 and Planar
+        try{
+        BufferedImage buffered = ImageIO.read(new ByteArrayInputStream(data)); //BoofCV method do not take a byte array
+        if (buffered == null) {
+            throw new IOException("corrupt file");
+        } 
+        GrayU8 gray = new GrayU8(buffered.getWidth(), buffered.getHeight());//gray matrice
+        ConvertBufferedImage.convertFrom(buffered, gray, true);//convert data to gray matrice
+        
+        Planar<GrayU8> planarRgb = new Planar<>(GrayU8.class, buffered.getWidth(), buffered.getHeight(), 3);
+        ConvertBufferedImage.convertFrom(buffered, planarRgb, true);
+        
+        Planar<GrayF32> planarHsv = new Planar<>(GrayF32.class, buffered.getWidth(), buffered.getHeight(), 3);
+        ConvertBufferedImage.convertFrom(buffered, planarHsv, true);
+        
+
+        //Compute hist 
+
+        float[] hist1D = descriptorService.computeGradientHistogram(gray);
+        float[] hist2D = descriptorService.computeHSVHistogram(planarHsv);
+        float[] hist3D = descriptorService.computeRGBHistogram(planarRgb);
+
+        //create img and set the same id than DB
+        Image img = new Image(name,data,hist1D,hist2D,hist3D);
+        
+        long id = imageDao.create(img);
+        img.setId(id);
+
+        //Create serial path base to id and store img on this file
+        String filename = id + ".jpg";
+        String outPath = "../images/" + filename;
+        
+        try (FileOutputStream fos = new FileOutputStream(outPath)) {
+            fos.write(img.getData());
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+      //TODO specify exception
+    }
+    } catch(IOException e){
+            throw new RuntimeException(e);
+        }
+
+   
+    //images.put(id, img);
+
+    }
+
+}

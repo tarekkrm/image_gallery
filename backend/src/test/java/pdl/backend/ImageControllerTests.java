@@ -10,6 +10,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import org.springframework.http.MediaType;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.any;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -50,17 +56,30 @@ public class ImageControllerTests {
 
 	@Test
 	public void addImageShouldReturnSuccess() throws Exception {
+    	// 1. Créer une vraie image de 1x1 pixel en mémoire
+    	BufferedImage tinyImage = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
+    
+    	// 2. La transformer en tableau de bytes (format JPEG)
+    	ByteArrayOutputStream baos = new ByteArrayOutputStream();
+    	javax.imageio.ImageIO.write(tinyImage, "jpg", baos);
+    	byte[] validJpegBytes = baos.toByteArray();
 
-		MockMultipartFile file = new MockMultipartFile(
-				"file",
-				"img.jpg",
-				"image/jpeg",
-				"image content".getBytes()
-		);
+    	// 3. Créer le MockMultipartFile avec ces VRAIS octets
+    	MockMultipartFile file = new MockMultipartFile(
+            "file",
+            "img.jpg",
+            MediaType.IMAGE_JPEG_VALUE,
+            validJpegBytes
+    	);
 
-		this.mockMvc.perform(multipart("/images").file(file)).andExpect(status().isCreated());
-		verify(imageDAO).create(any(Image.class));
-	}
+    	// 4. Exécuter le test
+    	this.mockMvc.perform(multipart("/images").file(file))
+        	    .andExpect(status().isCreated());
+
+    	// 5. Vérifier que le service a bien été appelé
+    	// Note : Si tu as délégué au Service, vérifie l'appel au service ou à la DAO
+    	verify(imageDAO, times(1)).create(any(Image.class));
+}
 
 	@Test
 	public void addImageShouldReturnUnsupportedMediaType() throws Exception {

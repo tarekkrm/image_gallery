@@ -1,6 +1,7 @@
 package pdl.backend;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -25,26 +26,13 @@ public class DescriptorServiceTests {
         GrayU8 image = new GrayU8(10, 10); 
         ImageMiscOps.fill(image, 0); //fill img pixel with black 
 
-        float[] hist = service.computeGrayHistogram(image);
+        float[] hist = service.computeGradientHistogram(image);
 
         
         assertEquals(BINS, hist.length, "length of hist must are 256");
-        assertEquals(1.0f, hist[0], 0.001, "all pixels need to be in first index");
-        assertEquals(0.0f, hist[255], 0.001, "last index need to be 0");
+        assertEquals(1.0f, hist[127], 0.001, "all pixels need to be in index of 0 angle");
     }
 
-    @Test
-    public void testHistogramWhiteImage() {
-        // img 10x10
-        GrayU8 image = new GrayU8(10, 10);
-        ImageMiscOps.fill(image, 255); //fill with black
-
-        float[] hist = service.computeGrayHistogram(image);
-
-        
-        assertEquals(1.0f, hist[255], 0.001, "all pixels need to be in last index");
-        assertEquals(0.0f, hist[0], 0.001, "First index need to be 0");
-    }
 
     @Test
     public void testHistogramNonTrivial() {
@@ -58,7 +46,7 @@ public class DescriptorServiceTests {
             }
         }
 
-        float[] hist = service.computeGrayHistogram(image);
+        float[] hist = service.computeGradientHistogram(image);
 
         // sum should be 1 
         float sum = 0;
@@ -66,9 +54,7 @@ public class DescriptorServiceTests {
         assertEquals(1.0f, sum, 0.001);
 
         
-        assertEquals(0.5f, hist[0], 0.001, "8/16 pixels should be 0");
-        assertEquals(0.25f, hist[100], 0.001, "4/16 pixels should be 100");
-        assertEquals(0.25f, hist[200], 0.001, "4/16 pixels should be 200");
+        assertTrue(hist[127] < 1.0f, "Some pixels need to be out of angle 0");
     }
 
     @Test

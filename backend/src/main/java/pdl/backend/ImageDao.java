@@ -46,9 +46,22 @@ public class ImageDao implements Dao<Image>, InitializingBean {
   public List<Image> retrieveAll() {
     return new ArrayList<Image>(images.values());
   }
+  private String formatVector(float[] array) {
+    if (array == null || array.length == 0) return "[]";
+    
+    StringBuilder sb = new StringBuilder("[");
+    for (int i = 0; i < array.length; i++) {
+        sb.append(array[i]);
+        if (i < array.length - 1) {
+            sb.append(",");
+        }
+    }
+    sb.append("]");
+    return sb.toString();
+}
 
   @Override
-  public void create(final Image img) {
+  public long create(final Image img) {
     // 1) INSERT sans id (PostgreSQL le génère)
     KeyHolder keyHolder = new GeneratedKeyHolder();
     //TODO request on try block 
@@ -61,25 +74,33 @@ public class ImageDao implements Dao<Image>, InitializingBean {
       ps.setString(2, MediaType.IMAGE_JPEG_VALUE);
       return ps;
     }, keyHolder);
+    float[] rgb = img.getHist3D();
+    float[] hsv = img.getHist2D();
+    float[] grad = img.getHist1D();
 
     // 2) récupérer l'id généré (extraire spécifiquement la clé "id")
     Long id = ((Number) keyHolder.getKeys().get("id")).longValue();
 
-    // 3) écrire le fichier image avec cet id
-    String filename = id + ".jpg";
-    String outPath = "../images/" + filename;
-    //TODO define constant for path for reuse
-
-    try (FileOutputStream fos = new FileOutputStream(outPath)) {
-      fos.write(img.getData());
-    } catch (IOException e) {
-      throw new RuntimeException(e);
-      //TODO specify exception
+    try {
+        String dbName = jdbcTemplate.getDataSource().getConnection().getMetaData().getDatabaseProductName().toLowerCase();
+        if (dbName.contains("postgresql") && rgb != null) {
+            jdbcTemplate.update(
+                "INSERT INTO descriptors (img_id, rgb_hist, hsv_hist, gradient_hist) VALUES (?, ?::vector, ?::vector, ?::vector)",
+                id, 
+                formatVector(rgb), 
+                formatVector(hsv), 
+                formatVector(grad)
+            );
+        }
+    } catch (Exception e) {
+        System.err.println("Error saving descriptors for image " + id + ": " + e.getMessage());
     }
+    
 
-    // 4) stocker en mémoire avec le BON id
-    Image stored = new Image(id, img.getName(), img.getData());
-    images.put(id, stored);
+
+    return id;
+
+    
     }
 
   @Override
@@ -126,8 +147,17 @@ public void delete(final Image img) {
 
 @Override
 public void afterPropertiesSet() throws Exception {
-
-  // 1) Create table if absent
+            String dbName = jdbcTemplate.getDataSource().getConnection().getMetaData().getDatabaseProductName();
+            if (dbName.toLowerCase().contains("postgresql")) {
+            jdbcTemplate.execute("CREATE EXTENSION IF NOT EXISTS vector;");
+            jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS descriptors (" +
+                    "img_id BIGINT PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE, " +
+                    "rgb_hist vector(512), " +
+                    "hsv_hist vector(96), " +
+                    "gradient_hist vector(256));");
+            }
+        
+// 1) Create table if absent
   jdbcTemplate.execute(
       "CREATE TABLE IF NOT EXISTS images (" +
       "id BIGSERIAL PRIMARY KEY, " +
@@ -140,7 +170,6 @@ public void afterPropertiesSet() throws Exception {
   // Reset sequence - works on both H2 and PostgreSQL
   Integer rowCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM images", Integer.class);
 if (rowCount != null && rowCount == 0) {
-    String dbName = jdbcTemplate.getDataSource().getConnection().getMetaData().getDatabaseProductName();
     if (dbName.toLowerCase().contains("postgresql")) {
         jdbcTemplate.execute("ALTER SEQUENCE images_id_seq RESTART WITH 1");
     } else {
@@ -225,6 +254,7 @@ if (rowCount != null && rowCount == 0) {
 });
   
 }
+
 
 private boolean isSupportedImage(final String filename) {
   String lower = filename.toLowerCase();

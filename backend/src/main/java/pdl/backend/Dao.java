@@ -1,11 +1,11 @@
 package pdl.backend;
 
-import java.util.Optional;
 import java.util.List;
+import java.util.Optional;
 
 public interface Dao<T> {
   
-  void create(final T t);
+  long create(final T t); //create must return the id cause id is manage by the DB and DAO is the only one service who interact with DB 
 
   Optional<T> retrieve(final long id);
 

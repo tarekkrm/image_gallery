@@ -29,8 +29,11 @@ public class ImageController {
 
   private final ImageDao imageDao;
 
-  public ImageController(ImageDao imageDao) {
+  private final ImageService imageService;
+
+  public ImageController(ImageDao imageDao , ImageService imageService) {
     this.imageDao = imageDao;
+    this.imageService = imageService;
   }
 
   @RequestMapping(value = "/images/{id}", method = RequestMethod.GET, produces = MediaType.IMAGE_JPEG_VALUE)
@@ -64,11 +67,10 @@ public class ImageController {
     if (MediaType.IMAGE_JPEG_VALUE.equals(file.getContentType())){
 
       try {
-      Image img = new Image(file.getOriginalFilename(),file.getBytes());
-      imageDao.create(img);
+      imageService.createAndIndex(file.getOriginalFilename(),file.getBytes());
       return ResponseEntity.status(HttpStatus.CREATED).build();
 
-      } catch(IOException e ){
+      } catch(Exception e ){
         
         return ResponseEntity.badRequest().build();
       }

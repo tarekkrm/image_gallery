@@ -3,8 +3,10 @@ package pdl.backend;
 import org.springframework.stereotype.Service;
 
 import boofcv.struct.image.GrayF32;
+import boofcv.struct.image.GrayS16;
 import boofcv.struct.image.GrayU8;
 import boofcv.struct.image.Planar;
+
 
 @Service
 public class DescriptorService {
@@ -20,18 +22,45 @@ public class DescriptorService {
             hist[i] = hist[i] / totalPixels;
     }
 
-    return hist;
+        return hist;
+    }
+    public static void convolution(GrayU8 input, GrayS16 output, int[][] kernel) {
+    int radius = kernel.length / 2;
+    for (int y = radius; y < input.height - radius; y++) {
+        for (int x = radius; x < input.width - radius; x++) {
+            int sum = 0;
+            for (int i = -radius; i <= radius; i++) {
+                for (int j = -radius; j <= radius; j++) {
+                    
+                    sum += input.get(x + j, y + i) * kernel[i + radius][j + radius];
+                }
+            }
+            output.set(x, y, (short) sum);
+        }
+    }
 }
 
-    public float[] computeGrayHistogram(GrayU8 image) {
+    public float[] computeGradientHistogram(GrayU8 image) {
         float[] hist = new float[BINS];
-        
+        //create 2 matrices to stock derivation 
+        GrayS16 derivX = new GrayS16(image.width, image.height);
+        GrayS16 derivY = new GrayS16(image.width, image.height);
+        //create 2 kernel to compute sobel gradient
+        int[][] kernelX = {{-1, 0, 1}, {-2, 0, 2}, {-1, 0, 1}};
+        int[][] kernelY = {{-1, -2, -1}, {0, 0, 0}, {1, 2, 1}};
 
+        convolution(image, derivX, kernelX);
+        convolution(image, derivY, kernelY);
         
         for (int y = 0; y < image.height; y++) {
             for (int x = 0; x < image.width; x++) {
-                int value = image.get(x, y); 
-                hist[value]++; 
+                int dx = derivX.get(x, y);
+                int dy = derivY.get(x, y);
+                //compute orientation [-Pi , Pi]
+                double angle = Math.atan2(dy, dx);
+                //convert angle to an index 
+                int bin = (int) (((angle + Math.PI) / (2.0 * Math.PI)) * (BINS - 1));
+                hist[bin]++; 
             }
         }
 

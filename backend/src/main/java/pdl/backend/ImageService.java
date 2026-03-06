@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.List;
 import java.io.ByteArrayInputStream; 
 import boofcv.io.image.ConvertBufferedImage;
 import boofcv.struct.image.GrayU8;
@@ -93,6 +94,15 @@ public class ImageService{
         response.put("keywords" , img.getKeywords());
         response.put("size", img.getWidth() + "x" + img.getHeight());
         return response;
+    }
+
+    public List<Image> searchSimilarImages(long imageId, String descriptorType, int limit) {
+        // Verify that the source image exists
+        if (imageDao.retrieve(imageId).isEmpty()) {
+            throw new IllegalArgumentException("L'image source avec l'ID " + imageId + " est introuvable.");
+        }
+        
+        return imageDao.findSimilarImages(imageId, descriptorType, limit);
     }
 
 }

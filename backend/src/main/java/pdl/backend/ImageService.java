@@ -1,5 +1,6 @@
 package pdl.backend;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -17,6 +18,9 @@ public class ImageService{
     private final ImageDao imageDao;
     
     private final DescriptorService descriptorService;
+    
+    @Value("${images.directory:../images}")
+    private String imagesDirPath;
 
     public ImageService (ImageDao imageDao, DescriptorService descriptorService){
         this.imageDao = imageDao;
@@ -54,7 +58,7 @@ public class ImageService{
 
         //Create serial path base to id and store img on this file
         String filename = id + ".jpg";
-        String outPath = "../images/" + filename;
+        String outPath = imagesDirPath + "/" + filename;
         
         try (FileOutputStream fos = new FileOutputStream(outPath)) {
             fos.write(img.getData());
@@ -67,7 +71,6 @@ public class ImageService{
         }
 
    
-    //images.put(id, img);
 
     }
 

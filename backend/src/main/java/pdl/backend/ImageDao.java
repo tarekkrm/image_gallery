@@ -96,7 +96,8 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         System.err.println("Error saving descriptors for image " + id + ": " + e.getMessage());
     }
     
-
+    img.setId(id);
+images.put(id, img);
 
     return id;
 
@@ -147,114 +148,133 @@ public void delete(final Image img) {
 
 @Override
 public void afterPropertiesSet() throws Exception {
-            String dbName = jdbcTemplate.getDataSource().getConnection().getMetaData().getDatabaseProductName();
-            if (dbName.toLowerCase().contains("postgresql")) {
-            jdbcTemplate.execute("CREATE EXTENSION IF NOT EXISTS vector;");
-            jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS descriptors (" +
-                    "img_id BIGINT PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE, " +
-                    "rgb_hist vector(512), " +
-                    "hsv_hist vector(96), " +
-                    "gradient_hist vector(256));");
-            }
-        
-// 1) Create table if absent
-  jdbcTemplate.execute(
-      "CREATE TABLE IF NOT EXISTS images (" +
-      "id BIGSERIAL PRIMARY KEY, " +
-      "name VARCHAR(255), " +
-      "type VARCHAR(255))"
-  );
-   // Create keywords table
-  jdbcTemplate.execute( "CREATE TABLE IF NOT EXISTS image_keywords ( image_id bigint REFERENCES images(id), keyword varchar(255), PRIMARY KEY (image_id, keyword))");
+    String dbName = jdbcTemplate.getDataSource().getConnection().getMetaData().getDatabaseProductName();
+    
+    initializeDatabaseSchema(dbName);
 
-  // Reset sequence - works on both H2 and PostgreSQL
-  Integer rowCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM images", Integer.class);
-if (rowCount != null && rowCount == 0) {
+    images.clear();
+    Path imagesDir = Paths.get(imagesDirPath);
+
+    validateImageDirectory(imagesDir);
+    syncDiskImagesToDatabase(imagesDir);
+    loadImagesIntoMemory(imagesDir);
+    loadKeywordsIntoMemory();
+}
+
+private void initializeDatabaseSchema(String dbName) {
     if (dbName.toLowerCase().contains("postgresql")) {
-        jdbcTemplate.execute("ALTER SEQUENCE images_id_seq RESTART WITH 1");
-    } else {
-        // H2 or other
-        jdbcTemplate.execute("ALTER TABLE images ALTER COLUMN id RESTART WITH 1");
+        jdbcTemplate.execute("CREATE EXTENSION IF NOT EXISTS vector;");
+        jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS descriptors (" +
+                "img_id BIGINT PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE, " +
+                "rgb_hist vector(512), " +
+                "hsv_hist vector(96), " +
+                "gradient_hist vector(256));");
+    }
+
+    // 1) Create table if absent
+    jdbcTemplate.execute(
+            "CREATE TABLE IF NOT EXISTS images (" +
+            "id BIGSERIAL PRIMARY KEY, " +
+            "name VARCHAR(255), " +
+            "type VARCHAR(255))"
+    );
+    
+    // Create keywords table
+    jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS image_keywords (" +
+            "image_id bigint REFERENCES images(id), " +
+            "keyword varchar(255), " +
+            "PRIMARY KEY (image_id, keyword))");
+
+    // Reset sequence - works on both H2 and PostgreSQL
+    Integer rowCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM images", Integer.class);
+    if (rowCount != null && rowCount == 0) {
+        if (dbName.toLowerCase().contains("postgresql")) {
+            jdbcTemplate.execute("ALTER SEQUENCE images_id_seq RESTART WITH 1");
+        } else {
+            // H2 or other
+            jdbcTemplate.execute("ALTER TABLE images ALTER COLUMN id RESTART WITH 1");
+        }
     }
 }
-  images.clear();
 
-  Path imagesDir = Paths.get(imagesDirPath);
+private void validateImageDirectory(Path imagesDir) {
+    // 2) Raise explicit error if folder doesn't exist (Besoin 1)
+    if (!Files.exists(imagesDir)) {
+        throw new IllegalStateException(
+            "The 'images' directory does not exist at: " + imagesDir.toAbsolutePath() +
+            ". Please create it before starting the server."
+        );
+    }
+}
 
-  // 2) Raise explicit error if folder doesn't exist (Besoin 1)
-  if (!Files.exists(imagesDir)) {
-    throw new IllegalStateException(
-        "The 'images' directory does not exist at: " + imagesDir.toAbsolutePath() +
-        ". Please create it before starting the server."
+private void syncDiskImagesToDatabase(Path imagesDir) {
+    // 3) Scan disk -> insert into DB if not already present
+    // Any filename is accepted (no numeric convention required)
+    try (var stream = Files.list(imagesDir)) {
+        stream
+            .filter(Files::isRegularFile)
+            .filter(p -> isSupportedImage(p.getFileName().toString()))
+            .forEach(p -> {
+                String filename = p.getFileName().toString();
+
+                Integer count = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM images WHERE name = ?",
+                    Integer.class,
+                    filename
+                );
+
+                if (count != null && count == 0) {
+                    jdbcTemplate.update(
+                        "INSERT INTO images (name, type) VALUES (?, ?)",
+                        filename,
+                        getMimeType(filename)
+                    );
+                }
+            });
+    } catch (IOException e) {
+        throw new RuntimeException("Error scanning images directory", e);
+    }
+}
+
+private void loadImagesIntoMemory(Path imagesDir) {
+    // 4) DB -> memory
+    jdbcTemplate.query("SELECT id, name, type FROM images",
+        (rs, rowNum) -> {
+            Long id = rs.getLong("id");
+            String name = rs.getString("name");
+
+            // Use original filename directly to find file on disk
+            Path filePath = imagesDir.resolve(name);
+
+            if (!Files.exists(filePath)) {
+                return null;
+            }
+
+            byte[] data;
+            try {
+                data = Files.readAllBytes(filePath);
+            } catch (IOException e) {
+                return null;
+            }
+
+            Image img = new Image(id, name, data);
+            images.put(id, img);
+            return img; // a voir
+        }
     );
-  }
+}
 
-  // 3) Scan disk -> insert into DB if not already present
-  //    Any filename is accepted (no numeric convention required)
-  try (var stream = Files.list(imagesDir)) {
-    stream
-        .filter(Files::isRegularFile)
-        .filter(p -> isSupportedImage(p.getFileName().toString()))
-        .forEach(p -> {
-
-          String filename = p.getFileName().toString();
-
-          Integer count = jdbcTemplate.queryForObject(
-              "SELECT COUNT(*) FROM images WHERE name = ?",
-              Integer.class,
-              filename
-          );
-
-          if (count != null && count == 0) {
-            jdbcTemplate.update(
-                "INSERT INTO images (name, type) VALUES (?, ?)",
-                filename,
-                getMimeType(filename)
-            );
-          }
-        });
-
-  } catch (IOException e) {
-    throw new RuntimeException("Error scanning images directory", e);
-  }
-
-  // 4) DB -> memory
-  jdbcTemplate.query("SELECT id, name, type FROM images",
-      (rs, rowNum) -> {
-        Long id = rs.getLong("id");
-        String name = rs.getString("name");
-
-        // Use original filename directly to find file on disk
-        Path filePath = imagesDir.resolve(name);
-
-        if (!Files.exists(filePath)) {
-          return null;
-        }
-
-        byte[] data;
-        try {
-          data = Files.readAllBytes(filePath);
-        } catch (IOException e) {
-          return null;
-        }
-
-        Image img = new Image(id, name, data);
-        images.put(id, img);
-        return img;// a voir
-      }
-  );
-   // Charger les mots-clés depuis la BDD
-      jdbcTemplate.query("SELECT image_id, keyword FROM image_keywords", (rs) -> {
+private void loadKeywordsIntoMemory() {
+    // Charger les mots-clés depuis la BDD
+    jdbcTemplate.query("SELECT image_id, keyword FROM image_keywords", (rs) -> {
         Long imageId = rs.getLong("image_id");
         String keyword = rs.getString("keyword");
         Image img = images.get(imageId);
         if (img != null) {
-          img.addKeyword(keyword);
+            img.addKeyword(keyword);
         }
-});
-  
+    });
 }
-
 
 private boolean isSupportedImage(final String filename) {
   String lower = filename.toLowerCase();

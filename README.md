@@ -15,3 +15,11 @@ Binnormalized​=TotalPixelsCountbin​​
     Purpose: This allows the comparison of images with different resolutions by focusing on the color/intensity distribution rather than absolute pixel numbers.
 
     Data Type: Descriptors are stored as float arrays for precision and compatibility with distance metrics (e.g., Euclidean distance).
+
+
+### Image Init ###
+When the server starts, it scans the images directory located in the server's working directory.
+All images found in this directory are loaded and indexed in the database if they are not already present.
+
+Only files with supported image formats are processed. Other files are ignored.
+Subdirectories inside images are not processed.

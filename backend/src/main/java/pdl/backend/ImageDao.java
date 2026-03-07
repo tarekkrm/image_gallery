@@ -67,11 +67,13 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     //TODO request on try block 
     jdbcTemplate.update(connection -> {
       PreparedStatement ps = connection.prepareStatement(
-              "INSERT INTO images (name, type) VALUES (?, ?)",
+              "INSERT INTO images (name, type,width,height) VALUES (?, ?, ?, ?)",
               Statement.RETURN_GENERATED_KEYS
       );
       ps.setString(1, img.getName());
-      ps.setString(2, MediaType.IMAGE_JPEG_VALUE);
+      ps.setString(2, img.getType());
+      ps.setInt(3,img.getWidth());
+      ps.setInt(4,img.getHeight());
       return ps;
     }, keyHolder);
     float[] rgb = img.getHist3D();
@@ -176,7 +178,9 @@ private void initializeDatabaseSchema(String dbName) {
             "CREATE TABLE IF NOT EXISTS images (" +
             "id BIGSERIAL PRIMARY KEY, " +
             "name VARCHAR(255), " +
-            "type VARCHAR(255))"
+            "type VARCHAR(255)," +
+            "width INT,"+
+            "height INT)"
     );
     
     // Create keywords table

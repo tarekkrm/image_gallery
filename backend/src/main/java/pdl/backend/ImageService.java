@@ -1,5 +1,5 @@
 package pdl.backend;
-import org.springframework.beans.factory.annotation.Autowired;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import java.io.FileOutputStream;
@@ -11,6 +11,8 @@ import boofcv.struct.image.GrayF32;
 import boofcv.struct.image.Planar;
 import java.awt.image.BufferedImage;
 import javax.imageio.ImageIO;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
 
 @Service
 public class ImageService{
@@ -34,13 +36,19 @@ public class ImageService{
         if (buffered == null) {
             throw new IOException("corrupt file");
         } 
-        GrayU8 gray = new GrayU8(buffered.getWidth(), buffered.getHeight());//gray matrice
+        int width = buffered.getWidth();
+        int height = buffered.getHeight();
+
+        String type = MediaTypeFactory.getMediaType(name)
+                 .orElse(MediaType.APPLICATION_OCTET_STREAM)
+                 .toString();
+        GrayU8 gray = new GrayU8(width ,height);//gray matrice
         ConvertBufferedImage.convertFrom(buffered, gray, true);//convert data to gray matrice
         
-        Planar<GrayU8> planarRgb = new Planar<>(GrayU8.class, buffered.getWidth(), buffered.getHeight(), 3);
+        Planar<GrayU8> planarRgb = new Planar<>(GrayU8.class, width ,height, 3);
         ConvertBufferedImage.convertFrom(buffered, planarRgb, true);
         
-        Planar<GrayF32> planarHsv = new Planar<>(GrayF32.class, buffered.getWidth(), buffered.getHeight(), 3);
+        Planar<GrayF32> planarHsv = new Planar<>(GrayF32.class, width ,height, 3);
         ConvertBufferedImage.convertFrom(buffered, planarHsv, true);
         
 
@@ -51,7 +59,7 @@ public class ImageService{
         float[] hist3D = descriptorService.computeRGBHistogram(planarRgb);
 
         //create img and set the same id than DB
-        Image img = new Image(name,data,hist1D,hist2D,hist3D);
+        Image img = new Image(name,data,hist1D,hist2D,hist3D,width,height,type);
         
         long id = imageDao.create(img);
         img.setId(id);

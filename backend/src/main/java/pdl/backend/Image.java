@@ -7,6 +7,9 @@ public class Image {
   private String name;
   private final byte[] data;
   private List<String> keywords;
+  private String type;
+  private int width ;
+  private int height;
   private final float[] hist1D;
   private final float[] hist2D;
   private final float[] hist3D; 
@@ -14,7 +17,7 @@ public class Image {
  
   //TODO manage id 
 
-    public Image( final String name, final byte[] data,float[] hist1D , float[] hist2D, float[] hist3D) {
+    public Image( final String name, final byte[] data,float[] hist1D , float[] hist2D, float[] hist3D, int width , int height , String type) {
     this.id = null;
     this.name = name;
     this.data = data;
@@ -22,6 +25,9 @@ public class Image {
     this.hist1D = hist1D;
     this.hist2D = hist2D;
     this.hist3D = hist3D;
+    this.type = type;
+    this.width = width;
+    this.height = height ;
     
   }
 
@@ -38,6 +44,15 @@ public class Image {
 
   public long getId() {
     return id;
+  }
+  public int getWidth() {
+    return this.width;
+  }
+  public int getHeight() {
+    return this.height;
+  }
+  public String getType(){
+    return this.type;
   }
   public void setId(final long id){
     this.id = id;

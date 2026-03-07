@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -98,6 +99,22 @@ public class ImageController {
     } catch (Exception e) {
       return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
     }
+  }
+  @RequestMapping(value = "/images/{id}/metadata", method = RequestMethod.GET)
+  public ResponseEntity<?>getMetadata(@PathVariable long id){
+    Image img = imageDao.retrieve(id)
+    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Img not found"));
+    String name = img.getName();
+
+    String type = img.getType();
+
+    List<String> keyword = img.getKeywords();
+
+    int width = img.getWidth();
+
+    int height = img.getHeight(); 
+
+    return ResponseEntity.ok("zehaha");
   }
 
   @RequestMapping(value = "/images", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")

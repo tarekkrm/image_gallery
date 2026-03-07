@@ -104,17 +104,8 @@ public class ImageController {
   public ResponseEntity<?>getMetadata(@PathVariable long id){
     Image img = imageDao.retrieve(id)
     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Img not found"));
-    String name = img.getName();
-
-    String type = img.getType();
-
-    List<String> keyword = img.getKeywords();
-
-    int width = img.getWidth();
-
-    int height = img.getHeight(); 
-
-    return ResponseEntity.ok("zehaha");
+     
+    return ResponseEntity.ok(imageService.getImageMetadata(img));
   }
 
   @RequestMapping(value = "/images", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")

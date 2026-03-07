@@ -38,6 +38,8 @@ public class ImageControllerTests {
 	private ImageDao imageDAO;
 	@MockitoBean
 	private Image image;
+	@MockitoBean
+	private ImageService imageService;
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -77,8 +79,8 @@ public class ImageControllerTests {
         	    .andExpect(status().isCreated());
 
     	// 5. Vérifier que le service a bien été appelé
-    	// Note : Si tu as délégué au Service, vérifie l'appel au service ou à la DAO
-    	verify(imageDAO, times(1)).create(any(Image.class));
+    	
+    	verify(imageService).createAndIndex(anyString(),any(byte[].class));
 }
 
 	@Test
@@ -96,7 +98,7 @@ public class ImageControllerTests {
 
 	@Test
 	public void deleteImagesShouldReturnMethodNotAllowed() throws Exception {
-		// TODO
+		this.mockMvc.perform(delete("/images")).andExpect(status().isMethodNotAllowed());
 	}
 
 	@Test
@@ -146,5 +148,17 @@ public class ImageControllerTests {
 		when(imageDAO.retrieveAll()).thenReturn(new ArrayList<Image>());
 		this.mockMvc.perform(get("/images")).andExpect(status().isOk());
 		verify(imageDAO).retrieveAll();
+	}
+	@Test
+	public void getMetaDataShouldReturnMetaData() throws Exception{
+		when(imageDAO.retrieve(0)).thenReturn(Optional.of(image));
+		this.mockMvc.perform(get("/images/0/metadata")).andExpect(status().isOk());
+		verify(imageService).getImageMetadata(image);
+	}
+	@Test
+	public void getMetaDataShouldReturnNotFound() throws Exception{
+		when(imageDAO.retrieve(0)).thenReturn(Optional.empty());
+		this.mockMvc.perform(get("/images/0/metadata")).andExpect(status().isNotFound());
+		verify(imageService, never()).getImageMetadata(any());
 	}
 }

@@ -13,6 +13,9 @@ import java.awt.image.BufferedImage;
 import javax.imageio.ImageIO;
 import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
+import java.util.Map;
+import java.util.HashMap;
+
 
 @Service
 public class ImageService{
@@ -78,8 +81,18 @@ public class ImageService{
             throw new RuntimeException(e);
         }
 
+        
+
    
 
+    }
+    public Map<String, Object> getImageMetadata(Image img){
+        Map<String, Object> response = new HashMap<>();
+        response.put("name", img.getName());
+        response.put("type",img.getType());
+        response.put("keywords" , img.getKeywords());
+        response.put("size", img.getWidth() + "x" + img.getHeight());
+        return response;
     }
 
 }

@@ -22,14 +22,7 @@
 </script>
 
 <template>
-  <div id="app">
-    <!-- Menu de navigation -->
-    <nav class="menu">
-      <router-link to="/" class="menu-link active">Accueil</router-link>
-      <router-link to="/gallery" class="menu-link">Galerie</router-link>
-      <router-link to="/upload" class="menu-link">Upload</router-link>
-    </nav>
-  </div>
+  
 
     <h2>Available images :</h2>
     <div>
@@ -46,30 +39,7 @@
 </template>
 
 <style scoped>
-/* Menu de navigation */
-.menu {
-  background-color: #333;
-  padding: 12px 20px;
-  display: flex;
-  gap: 15px;
-  margin-bottom: 20px;
-}
 
-.menu-link {
-  color: white;
-  text-decoration: none;
-  padding: 8px 15px;
-  border-radius: 4px;
-  transition: background-color 0.3s;
-}
-
-.menu-link:hover {
-  background-color: #555;
-}
-
-.menu-link.active {
-  background-color: #007bff;
-}
 
 /* Contenu principal */
 #app {

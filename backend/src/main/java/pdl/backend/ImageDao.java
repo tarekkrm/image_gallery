@@ -25,6 +25,8 @@ import org.springframework.jdbc.core.RowMapper;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 
+import boofcv.alg.fiducial.square.BaseDetectFiducialSquare;
+
 @Repository
 public class ImageDao implements Dao<Image>, InitializingBean {
 
@@ -146,6 +148,9 @@ public void delete(final Image img) {
         throw new RuntimeException("Impossible de supprimer le fichier " + img.getName(), e);
     }
     images.remove(img.getId());
+}
+public List<String> retrieveAllKeywords() {
+    return jdbcTemplate.queryForList("SELECT DISTINCT keyword FROM image_keywords", String.class) ; //Use distinct cause some img could have same keyword
 }
 
 @Override

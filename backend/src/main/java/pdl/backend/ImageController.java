@@ -15,8 +15,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -107,6 +107,14 @@ public class ImageController {
      
     return ResponseEntity.ok(imageService.getImageMetadata(img));
   }
+
+  @RequestMapping(value = "/keywords", method = RequestMethod.GET)
+  public ResponseEntity<?>getKeywords(){
+    List<String> keywords = imageDao.retrieveAllKeywords();
+    return ResponseEntity.ok(keywords);
+  
+  }
+  
 
   @RequestMapping(value = "/images", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
   @ResponseBody

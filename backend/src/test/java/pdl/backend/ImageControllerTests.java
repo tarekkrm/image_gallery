@@ -161,4 +161,11 @@ public class ImageControllerTests {
 		this.mockMvc.perform(get("/images/0/metadata")).andExpect(status().isNotFound());
 		verify(imageService, never()).getImageMetadata(any());
 	}
+	@Test
+	public void getKeywordsShouldReturnKeywords() throws Exception{
+		when(imageDAO.retrieveAllKeywords()).thenReturn(new ArrayList<>());
+		this.mockMvc.perform(get("/keywords")).andExpect(status().isOk());
+		verify(imageDAO).retrieveAllKeywords();
+	}
+	// Testing one case is enough: the response is always a list (empty or full) 
 }

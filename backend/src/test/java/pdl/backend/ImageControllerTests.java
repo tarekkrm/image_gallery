@@ -1,20 +1,19 @@
 package pdl.backend;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
-import org.springframework.http.MediaType;
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.any;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import javax.imageio.ImageIO;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,10 +23,10 @@ import org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerA
 import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-
 @SpringBootTest
 @AutoConfigureMockMvc
 @EnableAutoConfiguration(exclude = { DataSourceAutoConfiguration.class,
@@ -161,7 +160,6 @@ public class ImageControllerTests {
 		this.mockMvc.perform(get("/images/0/metadata")).andExpect(status().isNotFound());
 		verify(imageService, never()).getImageMetadata(any());
 	}
-<<<<<<< HEAD
 	@Test
 	public void getKeywordsShouldReturnKeywords() throws Exception{
 		when(imageDAO.retrieveAllKeywords()).thenReturn(new ArrayList<>());
@@ -169,7 +167,6 @@ public class ImageControllerTests {
 		verify(imageDAO).retrieveAllKeywords();
 	}
 	// Testing one case is enough: the response is always a list (empty or full) 
-=======
 
 	@Test
 	public void searchImagesShouldReturnSuccess() throws Exception {
@@ -239,5 +236,4 @@ public class ImageControllerTests {
 				.param("keyword", "vacances"))
 				.andExpect(status().isNotFound());
 	}
->>>>>>> main
 }

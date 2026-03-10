@@ -48,3 +48,27 @@ Bnormalized​=TotalPixelsCountbin​​
     Scale Invariance: For any image size, the sum of all histogram bins equals 1.0, allowing the comparison of images with different resolutions.
 
     Data Type: Descriptors are stored as float arrays for precision and compatibility with distance metrics.
+
+API Endpoints
+
+The following RESTful endpoints are exposed by the server:
+
+| Method | Endpoint                        | Description                                 | Success | Error           |
+|--------|---------------------------------|---------------------------------------------|---------|-----------------|
+| GET    | /images                         | Returns the list of all images (metadata)   | 200     |                 |
+| GET    | /images/{id}                    | Returns the raw image data                  | 200     | 404             |
+| POST   | /images                         | Uploads and indexes a new image             | 201     | 415, 400        |
+| DELETE | /images/{id}                    | Deletes an image from disk and database     | 204     | 404             |
+| GET    | /images/{id}/metadata           | Returns metadata for a specific image       | 200     | 404             |
+| PUT    | /images/{id}/keywords?tag=TAG   | Adds a keyword to an image                  | 204     | 404, 400        |
+| GET    | /images/search                  | Searches images by attributes (see below)   | 200     | 404             |
+
+Search parameters (`/images/search`)
+
+All parameters are optional and combined with AND logic.
+
+- `name` — partial, case-insensitive match on the filename
+- `format` — MIME type of the image (`image/jpeg` or `image/png`)
+- `width` — exact width in pixels
+- `height` — exact height in pixels
+- `keyword` — one or more keywords (repeat the parameter for multiple values)

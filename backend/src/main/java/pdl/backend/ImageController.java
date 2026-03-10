@@ -115,6 +115,25 @@ public class ImageController {
   
   }
   
+@RequestMapping(value = "/images/search", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
+@ResponseBody
+public ResponseEntity<?> searchImages(
+    @RequestParam(required = false) String name,
+    @RequestParam(required = false) String format,
+    @RequestParam(required = false) Integer width,
+    @RequestParam(required = false) Integer height,
+    @RequestParam(required = false) List<String> keywords) {
+
+    List<Long> results = imageDao.search(name, format, width, height, keywords);
+    
+    if (results.isEmpty()) {
+        return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+    }
+
+    ArrayNode nodes = mapper.createArrayNode();
+    results.forEach(nodes::add);
+    return ResponseEntity.ok(nodes);
+}
 
   @RequestMapping(value = "/images", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
   @ResponseBody

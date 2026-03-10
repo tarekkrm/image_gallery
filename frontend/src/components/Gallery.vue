@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { getAllImages, deleteImage, getImagePath, type Image } from '../http-api';
+import ImageCarousel from './ImageCarousel.vue';
 
 const images = ref<Image[]>([]);
 const isLoading = ref(true);
@@ -89,22 +90,9 @@ onMounted(() => {
       <p>Aucune image disponible</p>
     </div>
 
-    <!-- Galerie -->
-    <div v-else class="gallery">
-      <div v-for="image in images" :key="image.id" class="gallery-item">
-        <div class="image-wrapper" @click="openImage(image)">
-          <img :src="getImagePath(image.id)" :alt="image.name" />
-        </div>
-        <div class="image-info">
-          <p class="image-name">{{ image.name }}</p>
-          <div class="image-actions">
-            <button class="btn-delete" @click="removeImage(image.id)">
-              Supprimer
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    <ImageCarousel v-else  :images = "images"
+    @select = "openImage"
+    @delete="removeImage" />
 
     <!-- Modal pour afficher l'image en grand -->
     <div v-if="selectedImage" class="modal" @click="closeImage">

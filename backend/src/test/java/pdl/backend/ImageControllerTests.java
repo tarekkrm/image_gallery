@@ -161,6 +161,7 @@ public class ImageControllerTests {
 		this.mockMvc.perform(get("/images/0/metadata")).andExpect(status().isNotFound());
 		verify(imageService, never()).getImageMetadata(any());
 	}
+<<<<<<< HEAD
 	@Test
 	public void getKeywordsShouldReturnKeywords() throws Exception{
 		when(imageDAO.retrieveAllKeywords()).thenReturn(new ArrayList<>());
@@ -168,4 +169,75 @@ public class ImageControllerTests {
 		verify(imageDAO).retrieveAllKeywords();
 	}
 	// Testing one case is enough: the response is always a list (empty or full) 
+=======
+
+	@Test
+	public void searchImagesShouldReturnSuccess() throws Exception {
+		List<Long> results = new ArrayList<>();
+		results.add(1L);
+		results.add(2L);
+		when(imageDAO.search(null, "image/jpeg", null, null, null)).thenReturn(results);
+		this.mockMvc.perform(get("/images/search").param("format", "image/jpeg"))
+				.andExpect(status().isOk());
+		verify(imageDAO).search(null, "image/jpeg", null, null, null);
+	}
+
+	@Test
+	public void searchImagesShouldReturnNotFound() throws Exception {
+		when(imageDAO.search(null, "image/jpeg", null, null, null)).thenReturn(new ArrayList<>());
+		this.mockMvc.perform(get("/images/search").param("format", "image/jpeg"))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	public void searchImagesByKeywordShouldReturnSuccess() throws Exception {
+		List<Long> results = new ArrayList<>();
+		results.add(1L);
+		when(imageDAO.search(any(), any(), any(), any(), any())).thenReturn(results);
+		this.mockMvc.perform(get("/images/search").param("keyword", "mer"))
+				.andExpect(status().isOk());
+	}
+
+	@Test
+	public void searchImagesByNameShouldReturnSuccess() throws Exception {
+		List<Long> results = new ArrayList<>();
+		results.add(1L);
+		when(imageDAO.search("photo", null, null, null, null)).thenReturn(results);
+		this.mockMvc.perform(get("/images/search").param("name", "photo"))
+				.andExpect(status().isOk());
+		verify(imageDAO).search("photo", null, null, null, null);
+	}
+
+	@Test
+	public void searchImagesByMultipleParamsShouldReturnSuccess() throws Exception {
+		List<Long> results = new ArrayList<>();
+		results.add(1L);
+		when(imageDAO.search(any(), any(), any(), any(), any())).thenReturn(results);
+		this.mockMvc.perform(get("/images/search")
+				.param("name", "photo")
+				.param("format", "image/jpeg"))
+				.andExpect(status().isOk());
+		verify(imageDAO).search("photo", "image/jpeg", null, null, null);
+	}
+
+	@Test
+	public void searchImagesByMultipleKeywordsShouldReturnSuccess() throws Exception {
+		List<Long> results = new ArrayList<>();
+		results.add(1L);
+		when(imageDAO.search(any(), any(), any(), any(), any())).thenReturn(results);
+		this.mockMvc.perform(get("/images/search")
+				.param("keyword", "mer")
+				.param("keyword", "vacances"))
+				.andExpect(status().isOk());
+	}
+
+	@Test
+	public void searchImagesByMultipleKeywordsShouldReturnNotFound() throws Exception {
+		when(imageDAO.search(any(), any(), any(), any(), any())).thenReturn(new ArrayList<>());
+		this.mockMvc.perform(get("/images/search")
+				.param("keyword", "mer")
+				.param("keyword", "vacances"))
+				.andExpect(status().isNotFound());
+	}
+>>>>>>> main
 }

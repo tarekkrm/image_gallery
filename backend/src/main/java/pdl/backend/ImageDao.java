@@ -168,6 +168,45 @@ public void afterPropertiesSet() throws Exception {
     loadKeywordsIntoMemory();
 }
 
+public List<Long> search(String name, String format, Integer width, Integer height, List<String> keywords) {
+    StringBuilder sql = new StringBuilder("SELECT DISTINCT i.id FROM images i");
+    List<Object> params = new ArrayList<>();
+
+    if (keywords != null && !keywords.isEmpty()) {
+        sql.append(" JOIN image_keywords k ON i.id = k.image_id");
+    }
+
+    sql.append(" WHERE 1=1");
+
+    if (name != null) {
+        sql.append(" AND i.name ILIKE ?");
+        params.add("%" + name + "%");
+    }
+    if (format != null) {
+        sql.append(" AND i.type = ?");
+        params.add(format);
+    }
+    if (width != null) {
+        sql.append(" AND i.width = ?");
+        params.add(width);
+    }
+    if (height != null) {
+        sql.append(" AND i.height = ?");
+        params.add(height);
+    }
+    if (keywords != null && !keywords.isEmpty()) {
+        sql.append(" AND k.keyword IN (");
+        for (int i = 0; i < keywords.size(); i++) {
+            sql.append(i == 0 ? "?" : ",?");
+            params.add(keywords.get(i));
+        }
+        sql.append(") GROUP BY i.id HAVING COUNT(DISTINCT k.keyword) = ?");
+        params.add(keywords.size());
+    }
+
+    return jdbcTemplate.queryForList(sql.toString(), Long.class, params.toArray());
+}
+
 private void initializeDatabaseSchema(String dbName) {
     if (dbName.toLowerCase().contains("postgresql")) {
         jdbcTemplate.execute("CREATE EXTENSION IF NOT EXISTS vector;");

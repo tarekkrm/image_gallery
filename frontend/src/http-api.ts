@@ -3,6 +3,9 @@ import axios from 'axios';
 export interface Image {
     id: number;
     name: string;
+    type : string;
+    width : number;
+    height : number;
 }
 
 /**

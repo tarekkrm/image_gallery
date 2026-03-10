@@ -183,6 +183,18 @@ public List<Image> findSimilarImages(long targetImageId, String descriptorType, 
           List<Image> result = new ArrayList<>();
           for (Long id : similarIds) {
               Image img = images.get(id);
+              // Par :
+            if (img == null) {
+                // Reload from the DB if absent from the HashMap
+                img = jdbcTemplate.queryForObject(
+                    "SELECT id, name, type FROM images WHERE id = ?",
+                    (rs, rowNum) -> {
+                        try {
+                            byte[] data = new byte[]{};
+                            return new Image(rs.getLong("id"), rs.getString("name"), data);
+                        } catch (Exception e) { return null; }
+                    }, id);
+            }
               if (img != null) {
                   result.add(img);
               }
@@ -205,7 +217,6 @@ public void afterPropertiesSet() throws Exception {
     Path imagesDir = Paths.get(imagesDirPath);
 
     validateImageDirectory(imagesDir);
-    syncDiskImagesToDatabase(imagesDir);
     loadImagesIntoMemory(imagesDir);
     loadKeywordsIntoMemory();
 }
@@ -297,33 +308,12 @@ private void validateImageDirectory(Path imagesDir) {
     }
 }
 
-private void syncDiskImagesToDatabase(Path imagesDir) {
-    // 3) Scan disk -> insert into DB if not already present
-    // Any filename is accepted (no numeric convention required)
-    try (var stream = Files.list(imagesDir)) {
-        stream
-            .filter(Files::isRegularFile)
-            .filter(p -> isSupportedImage(p.getFileName().toString()))
-            .forEach(p -> {
-                String filename = p.getFileName().toString();
-
-                Integer count = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM images WHERE name = ?",
-                    Integer.class,
-                    filename
-                );
-
-                if (count != null && count == 0) {
-                    jdbcTemplate.update(
-                        "INSERT INTO images (name, type) VALUES (?, ?)",
-                        filename,
-                        getMimeType(filename)
-                    );
-                }
-            });
-    } catch (IOException e) {
-        throw new RuntimeException("Error scanning images directory", e);
-    }
+public boolean existsByName(String name) {
+    Integer count = jdbcTemplate.queryForObject(
+        "SELECT COUNT(*) FROM images WHERE name = ?",
+        Integer.class, name
+    );
+    return count != null && count > 0;
 }
 
 private void loadImagesIntoMemory(Path imagesDir) {

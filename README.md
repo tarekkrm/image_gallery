@@ -72,3 +72,43 @@ All parameters are optional and combined with AND logic.
 - `width` — exact width in pixels
 - `height` — exact height in pixels
 - `keyword` — one or more keywords (repeat the parameter for multiple values)
+    Purpose: This allows the comparison of images with different resolutions by focusing on the color/intensity distribution rather than absolute pixel numbers.
+
+    Data Type: Descriptors are stored as float arrays for precision and compatibility with distance metrics (e.g., Euclidean distance).
+
+
+### Image Init ###
+When the server starts, it scans the images directory located in the server's working directory.
+All images found in this directory are loaded and indexed in the database if they are not already present.
+
+Only files with supported image formats are processed. Other files are ignored.
+Subdirectories inside images are not processed.
+
+
+# Image Similarity Search 
+
+## Prerequisites
+1. **PostgreSQL 15+**
+2. **pgvector extension**: Must be installed on your PostgreSQL instance.
+
+## Setup
+
+The application automatically attempts to create the required extension and tables. However, the database user must have superuser or `CREATE` privileges.
+
+The system calculates three types of descriptors upon image upload:
+- **RGB Histogram**: 512 dimensions (Color distribution).
+- **HSV Histogram**: 96 dimensions (Color intensity/saturation).
+- **Gradient Histogram**: 256 dimensions (Textures and shapes).
+
+### Get Similar Images
+Retrieve the most similar images to a reference image.
+
+**URL:** `/images/{id}/similar`  
+**Method:** `GET`  
+**Params:**
+- `descriptor` (required): `rgb`, `hsv`, or `gradient`.
+- `limit` (optional): Number of results (default: 10).
+
+**Example Request:**
+```bash
+curl "http://localhost:8080/images/42/similar?descriptor=hsv&limit=3"

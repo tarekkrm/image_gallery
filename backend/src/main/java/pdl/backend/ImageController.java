@@ -101,7 +101,29 @@ public class ImageController {
           return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
       }
   }
+<<<<<<< HEAD
   
+=======
+
+  @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.DELETE)
+  public ResponseEntity<?> deleteKeyword(@PathVariable long id,
+                                        @RequestParam String tag) {
+      if (imageDao.retrieve(id).isEmpty()) {
+          return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+      }
+      // Reject blank or whitespace-only tags
+      if (tag == null || tag.trim().isEmpty()) {
+          return ResponseEntity.badRequest().body("Keyword cannot be empty");
+      }
+      try {
+          imageDao.deleteKeyword(id, tag.trim());
+          return ResponseEntity.noContent().build(); // 204 as per Besoin 13
+      } catch (IllegalArgumentException e) {
+          // Keyword does not exist on this image
+          return ResponseEntity.badRequest().body(e.getMessage());
+      }
+  }
+>>>>>>> 28e43a4 (add DELETE keyword endpoint)
   @RequestMapping(value = "/images/{id}/metadata", method = RequestMethod.GET)
   public ResponseEntity<?>getMetadata(@PathVariable long id){
     Image img = imageDao.retrieve(id)

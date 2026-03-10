@@ -1,11 +1,30 @@
 1e
 Deployment and Automation
 
-A .sh file is provided to automate the database connection, backend compilation, and deployment. You must configure the cremi alias for the script to function correctly.
-System Architecture
+1. Environment Setup (.env)
+A .env file is located at the root (racine) of the project. This file is pre-configured to serve as the unified database configuration for both the application and the tests.
+
+Ensure your .env contains the following variables:
+
+DATABASE_NAME: your Cremi username.
+
+DATABASE_PASSWORD: your database password.
+
+HOST_NAME: localhost (as the connection is tunneled).
+
+2. Connection & Automation
+To interact with the Cremi database, an SSH tunnel must be established.
+
+Automated Setup: A .sh script is provided to automate the SSH tunnel creation, backend compilation, and deployment.
+
+Requirement: You must have a cremi alias configured in your ~/.ssh/config for the script to function correctly.
+
+Bash
+# Simply run the script to open the tunnel and start the app
+./start_server.sh
 
 The project follows a modular 3-tier architecture to ensure Separation of Concerns.
-1. Persistence Layer (DAO)
+2. Persistence Layer (DAO)
 
 The ImageDao manages metadata persistence and database synchronization.
 
@@ -13,7 +32,7 @@ The ImageDao manages metadata persistence and database synchronization.
 
     Object Mapping: A RowMapper is used to hydrate the Image entity, ensuring physical dimensions are loaded into memory to avoid redundant file system checks.
 
-2. Business Logic Layer (Service)
+3. Business Logic Layer (Service)
 
 The ImageService handles data transformation and image processing.
 
@@ -21,7 +40,7 @@ The ImageService handles data transformation and image processing.
 
     Data Formatting: The service converts the internal Image entity into user-friendly formats, such as formatting dimensions into a human-readable string (width x height).
 
-3. API Layer (Controller)
+4. API Layer (Controller)
 
 The ImageController manages the RESTful lifecycle of the image resources.
 

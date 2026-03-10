@@ -125,21 +125,24 @@ public class ImageControllerTests {
 	@Test
 	public void addKeywordShouldReturnSuccess() throws Exception {
 		when(imageDAO.retrieve(1L)).thenReturn(Optional.of(image));
-		this.mockMvc.perform(post("/images/1/keywords").param("keyword", "mer")).andExpect(status().isCreated());
+		this.mockMvc.perform(put("/images/1/keywords").param("tag", "mer"))
+				.andExpect(status().isNoContent());
 		verify(imageDAO).addKeyword(1L, "mer");
 	}
 
 	@Test
 	public void addKeywordShouldReturnNotFound() throws Exception {
 		when(imageDAO.retrieve(0L)).thenReturn(Optional.empty());
-		this.mockMvc.perform(post("/images/0/keywords").param("keyword", "mer")).andExpect(status().isNotFound());
+		this.mockMvc.perform(put("/images/0/keywords").param("tag", "mer"))
+				.andExpect(status().isNotFound());
 		verify(imageDAO, never()).addKeyword(anyLong(), anyString());
 	}
 
 	@Test
 	public void addKeywordShouldReturnBadRequest() throws Exception {
 		when(imageDAO.retrieve(1L)).thenReturn(Optional.of(image));
-		this.mockMvc.perform(post("/images/1/keywords").param("keyword", "")).andExpect(status().isBadRequest());
+		this.mockMvc.perform(put("/images/1/keywords").param("tag", ""))
+				.andExpect(status().isBadRequest());
 	}
 
 	@Test

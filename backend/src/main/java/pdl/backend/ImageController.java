@@ -85,7 +85,7 @@ public class ImageController {
   }
 
   @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.PUT)
-  public ResponseEntity<?> addKeywordPut(@PathVariable long id,
+  public ResponseEntity<?> addKeyword(@PathVariable long id,
                                         @RequestParam String tag) {
       if (imageDao.retrieve(id).isEmpty()) {
           return new ResponseEntity<>(HttpStatus.NOT_FOUND);

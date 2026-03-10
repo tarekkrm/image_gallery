@@ -84,22 +84,24 @@ public class ImageController {
 
   }
 
-  @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.POST)
-  public ResponseEntity<?> addKeyword(@PathVariable long id,
-                                      @RequestParam String keyword) {
-    if (imageDao.retrieve(id).isEmpty()) {
-      return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-    }
-    if (keyword == null || keyword.trim().isEmpty()) {
-      return ResponseEntity.badRequest().body("Keyword cannot be empty");
-    }
-    try {
-      imageDao.addKeyword(id, keyword.trim());
-      return ResponseEntity.status(HttpStatus.CREATED).build();
-    } catch (Exception e) {
-      return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
-    }
+  @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.PUT)
+  public ResponseEntity<?> addKeywordPut(@PathVariable long id,
+                                        @RequestParam String tag) {
+      if (imageDao.retrieve(id).isEmpty()) {
+          return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+      }
+      // Reject blank or whitespace-only tags
+      if (tag == null || tag.trim().isEmpty()) {
+          return ResponseEntity.badRequest().body("Keyword cannot be empty");
+      }
+      try {
+          imageDao.addKeyword(id, tag.trim());
+          return ResponseEntity.noContent().build();
+      } catch (Exception e) {
+          return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+      }
   }
+  
   @RequestMapping(value = "/images/{id}/metadata", method = RequestMethod.GET)
   public ResponseEntity<?>getMetadata(@PathVariable long id){
     Image img = imageDao.retrieve(id)

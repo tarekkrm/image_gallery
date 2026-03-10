@@ -236,4 +236,20 @@ public class ImageControllerTests {
 				.param("keyword", "vacances"))
 				.andExpect(status().isNotFound());
 	}
+
+	@Test
+	public void addKeywordPutShouldReturnSuccess() throws Exception {
+		when(imageDAO.retrieve(1L)).thenReturn(Optional.of(image));
+		this.mockMvc.perform(put("/images/1/keywords").param("tag", "mer"))
+				.andExpect(status().isNoContent());
+		verify(imageDAO).addKeyword(1L, "mer");
+	}
+
+	@Test
+	public void addKeywordPutShouldReturnNotFound() throws Exception {
+		when(imageDAO.retrieve(0L)).thenReturn(Optional.empty());
+		this.mockMvc.perform(put("/images/0/keywords").param("tag", "mer"))
+				.andExpect(status().isNotFound());
+		verify(imageDAO, never()).addKeyword(anyLong(), anyString());
+	}
 }

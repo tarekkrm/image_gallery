@@ -1,11 +1,30 @@
 1e
 Deployment and Automation
 
-A .sh file is provided to automate the database connection, backend compilation, and deployment. You must configure the cremi alias for the script to function correctly.
-System Architecture
+1. Environment Setup (.env)
+A .env file is located at the root (racine) of the project. This file is pre-configured to serve as the unified database configuration for both the application and the tests.
+
+Ensure your .env contains the following variables:
+
+DATABASE_NAME: your Cremi username.
+
+DATABASE_PASSWORD: your database password.
+
+HOST_NAME: localhost (as the connection is tunneled).
+
+2. Connection & Automation
+To interact with the Cremi database, an SSH tunnel must be established.
+
+Automated Setup: A .sh script is provided to automate the SSH tunnel creation, backend compilation, and deployment.
+
+Requirement: You must have a cremi alias configured in your ~/.ssh/config for the script to function correctly.
+
+Bash
+# Simply run the script to open the tunnel and start the app
+./start_server.sh
 
 The project follows a modular 3-tier architecture to ensure Separation of Concerns.
-1. Persistence Layer (DAO)
+2. Persistence Layer (DAO)
 
 The ImageDao manages metadata persistence and database synchronization.
 
@@ -13,7 +32,7 @@ The ImageDao manages metadata persistence and database synchronization.
 
     Object Mapping: A RowMapper is used to hydrate the Image entity, ensuring physical dimensions are loaded into memory to avoid redundant file system checks.
 
-2. Business Logic Layer (Service)
+3. Business Logic Layer (Service)
 
 The ImageService handles data transformation and image processing.
 
@@ -21,7 +40,7 @@ The ImageService handles data transformation and image processing.
 
     Data Formatting: The service converts the internal Image entity into user-friendly formats, such as formatting dimensions into a human-readable string (width x height).
 
-3. API Layer (Controller)
+4. API Layer (Controller)
 
 The ImageController manages the RESTful lifecycle of the image resources.
 
@@ -72,3 +91,43 @@ All parameters are optional and combined with AND logic.
 - `width` — exact width in pixels
 - `height` — exact height in pixels
 - `keyword` — one or more keywords (repeat the parameter for multiple values)
+    Purpose: This allows the comparison of images with different resolutions by focusing on the color/intensity distribution rather than absolute pixel numbers.
+
+    Data Type: Descriptors are stored as float arrays for precision and compatibility with distance metrics (e.g., Euclidean distance).
+
+
+### Image Init ###
+When the server starts, it scans the images directory located in the server's working directory.
+All images found in this directory are loaded and indexed in the database if they are not already present.
+
+Only files with supported image formats are processed. Other files are ignored.
+Subdirectories inside images are not processed.
+
+
+# Image Similarity Search 
+
+## Prerequisites
+1. **PostgreSQL 15+**
+2. **pgvector extension**: Must be installed on your PostgreSQL instance.
+
+## Setup
+
+The application automatically attempts to create the required extension and tables. However, the database user must have superuser or `CREATE` privileges.
+
+The system calculates three types of descriptors upon image upload:
+- **RGB Histogram**: 512 dimensions (Color distribution).
+- **HSV Histogram**: 96 dimensions (Color intensity/saturation).
+- **Gradient Histogram**: 256 dimensions (Textures and shapes).
+
+### Get Similar Images
+Retrieve the most similar images to a reference image.
+
+**URL:** `/images/{id}/similar`  
+**Method:** `GET`  
+**Params:**
+- `descriptor` (required): `rgb`, `hsv`, or `gradient`.
+- `limit` (optional): Number of results (default: 10).
+
+**Example Request:**
+```bash
+curl "http://localhost:8080/images/42/similar?descriptor=hsv&limit=3"

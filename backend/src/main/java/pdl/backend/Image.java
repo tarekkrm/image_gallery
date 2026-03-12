@@ -15,7 +15,6 @@ public class Image {
   private final float[] hist3D; 
 
  
-  //TODO manage id 
 
     public Image( final String name, final byte[] data,float[] hist1D , float[] hist2D, float[] hist3D, int width , int height , String type) {
     this.id = null;

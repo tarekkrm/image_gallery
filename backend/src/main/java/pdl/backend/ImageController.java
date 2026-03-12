@@ -155,4 +155,38 @@ public ResponseEntity<?> searchImages(
     return nodes;
   }
 
+
+  @RequestMapping(value = "/images/{id}/similar", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
+  @ResponseBody
+  public ResponseEntity<?> getSimilarImages(@PathVariable long id,
+                                            @RequestParam(name = "descriptor") String descriptor,
+                                            @RequestParam(name = "limit", defaultValue = "10") int limit) {
+    try {
+      // Fetch similar images from the service
+      List<Image> similarImages = imageService.searchSimilarImages(id, descriptor, limit);
+
+      // Convert the list of Image objects into a JSON array
+      ArrayNode nodes = mapper.createArrayNode();
+      similarImages.forEach(img -> {
+        ObjectNode element = mapper.createObjectNode();
+        element.put("id", img.getId());
+        element.put("name", img.getName());
+
+        ArrayNode keywords = mapper.createArrayNode();
+        img.getKeywords().forEach(keywords::add);
+        element.set("keywords", keywords);
+        
+        nodes.add(element);
+      });
+
+      return ResponseEntity.ok(nodes);
+
+    } catch (IllegalArgumentException e) {
+      // Handle cases where ID doesn't exist or descriptor type is invalid
+      return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+    } catch (Exception e) {
+      return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+    }
+  }
+
 }

@@ -3,7 +3,10 @@ image: registry.u-bordeaux.fr/pdl/jdk-mvn-node:latest
 variables:
   MAVEN_CLI_OPTS: "--batch-mode"
   MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository"
-  TESTCONTAINERS_HOST_OVERRIDE: "host.docker.internal"
+  # On remplace localhost par l'adresse interne accessible par GitLab
+  SPRING_DATASOURCE_URL: "jdbc:postgresql://pgsql:5432/tkrayem"
+  SPRING_DATASOURCE_USERNAME: "tkrayem"
+  SPRING_DATASOURCE_PASSWORD: "password123"
 
 cache:
   paths:

@@ -153,6 +153,60 @@ public List<String> retrieveAllKeywords() {
     return jdbcTemplate.queryForList("SELECT DISTINCT keyword FROM image_keywords", String.class) ; //Use distinct cause some img could have same keyword
 }
 
+
+public List<Image> findSimilarImages(long targetImageId, String descriptorType, int limit) {
+    
+    // Determine the column to use based on the requested descriptor
+    String columnName = switch (descriptorType.toLowerCase()) {
+        case "rgb" -> "rgb_hist";
+        case "hsv" -> "hsv_hist";
+        case "gradient" -> "gradient_hist";
+        default -> throw new IllegalArgumentException("Type de descripteur inconnu : " + descriptorType);
+    };
+    
+    // SQL query with pgvector (<-> calculates the Euclidean distance)
+    String sql = String.format("""
+          SELECT d.img_id 
+          FROM descriptors d 
+          WHERE d.img_id != ? 
+          ORDER BY d.%s <-> (SELECT %s FROM descriptors WHERE img_id = ?) 
+          LIMIT ?
+          """, columnName, columnName);
+    
+    
+
+    try {
+          // Retrieve the list of IDs ordered by increasing distance
+          List<Long> similarIds = jdbcTemplate.queryForList(sql, Long.class, targetImageId, targetImageId, limit);
+          
+          // Rebuild the list of Image objects using the in-memory HashMap
+          List<Image> result = new ArrayList<>();
+          for (Long id : similarIds) {
+              Image img = images.get(id);
+              // Par :
+            if (img == null) {
+                // Reload from the DB if absent from the HashMap
+                img = jdbcTemplate.queryForObject(
+                    "SELECT id, name, type FROM images WHERE id = ?",
+                    (rs, rowNum) -> {
+                        try {
+                            byte[] data = new byte[]{};
+                            return new Image(rs.getLong("id"), rs.getString("name"), data);
+                        } catch (Exception e) { return null; }
+                    }, id);
+            }
+              if (img != null) {
+                  result.add(img);
+              }
+          }
+          return result;
+          
+      } catch (Exception e) {
+          System.err.println("Erreur lors de la recherche de similarité : " + e.getMessage());
+          return new ArrayList<>();
+      }
+}
+
 @Override
 public void afterPropertiesSet() throws Exception {
     String dbName = jdbcTemplate.getDataSource().getConnection().getMetaData().getDatabaseProductName();
@@ -163,7 +217,6 @@ public void afterPropertiesSet() throws Exception {
     Path imagesDir = Paths.get(imagesDirPath);
 
     validateImageDirectory(imagesDir);
-    syncDiskImagesToDatabase(imagesDir);
     loadImagesIntoMemory(imagesDir);
     loadKeywordsIntoMemory();
 }
@@ -255,33 +308,12 @@ private void validateImageDirectory(Path imagesDir) {
     }
 }
 
-private void syncDiskImagesToDatabase(Path imagesDir) {
-    // 3) Scan disk -> insert into DB if not already present
-    // Any filename is accepted (no numeric convention required)
-    try (var stream = Files.list(imagesDir)) {
-        stream
-            .filter(Files::isRegularFile)
-            .filter(p -> isSupportedImage(p.getFileName().toString()))
-            .forEach(p -> {
-                String filename = p.getFileName().toString();
-
-                Integer count = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM images WHERE name = ?",
-                    Integer.class,
-                    filename
-                );
-
-                if (count != null && count == 0) {
-                    jdbcTemplate.update(
-                        "INSERT INTO images (name, type) VALUES (?, ?)",
-                        filename,
-                        getMimeType(filename)
-                    );
-                }
-            });
-    } catch (IOException e) {
-        throw new RuntimeException("Error scanning images directory", e);
-    }
+public boolean existsByName(String name) {
+    Integer count = jdbcTemplate.queryForObject(
+        "SELECT COUNT(*) FROM images WHERE name = ?",
+        Integer.class, name
+    );
+    return count != null && count > 0;
 }
 
 private void loadImagesIntoMemory(Path imagesDir) {

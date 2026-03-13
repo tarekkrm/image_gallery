@@ -113,10 +113,12 @@ images.put(id, img);
   public void update(final Image img, final String[] params) {
     // Not used
   }
+  
   public List<String> getKeywords(final long id) {
-      Image img = images.get(id);
-      if (img == null) return new ArrayList<>();
-      return img.getKeywords();
+    return jdbcTemplate.queryForList(
+        "SELECT keyword FROM image_keywords WHERE image_id = ?",
+        String.class, id
+    );
   }
 
   public void addKeyword(final long id, final String keyword) {
@@ -131,9 +133,6 @@ images.put(id, img);
       "INSERT INTO image_keywords (image_id, keyword) VALUES (?, ?) ON CONFLICT DO NOTHING",
       id, keyword
     );
-
-    // Hashtable Update
-    img.addKeyword(keyword);
   }
 
   public void deleteKeyword(final long id, final String keyword) {
@@ -149,11 +148,6 @@ images.put(id, img);
         "DELETE FROM image_keywords WHERE image_id = ? AND keyword = ?",
         id, keyword
     );
-    // Also remove from in-memory store
-    Image img = images.get(id);
-    if (img != null) {
-        img.getKeywords().remove(keyword);
-    }
 }
 
 
@@ -215,7 +209,6 @@ public void afterPropertiesSet() throws Exception {
 
     validateImageDirectory(imagesDir);
     loadImagesIntoMemory(imagesDir);
-    loadKeywordsIntoMemory();
 }
 
 public List<Long> search(String name, String format, Integer width, Integer height, List<String> keywords) {
@@ -339,18 +332,6 @@ private void loadImagesIntoMemory(Path imagesDir) {
             return img; // a voir
         }
     );
-}
-
-private void loadKeywordsIntoMemory() {
-    // Charger les mots-clés depuis la BDD
-    jdbcTemplate.query("SELECT image_id, keyword FROM image_keywords", (rs) -> {
-        Long imageId = rs.getLong("image_id");
-        String keyword = rs.getString("keyword");
-        Image img = images.get(imageId);
-        if (img != null) {
-            img.addKeyword(keyword);
-        }
-    });
 }
 
 private boolean isSupportedImage(final String filename) {

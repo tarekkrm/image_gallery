@@ -167,7 +167,7 @@ public ResponseEntity<?> searchImages(
       element.put("name",img.getName());
 
       ArrayNode keywords = mapper.createArrayNode();
-      img.getKeywords().forEach(keywords::add);
+      imageDao.getKeywords(img.getId()).forEach(keywords::add);
       element.set("keywords", keywords);
       nodes.add(element);
     });

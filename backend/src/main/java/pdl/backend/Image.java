@@ -1,12 +1,9 @@
 package pdl.backend;
-import java.util.ArrayList;
-import java.util.List;
 
 public class Image {
   private Long id;
   private String name;
   private final byte[] data;
-  private List<String> keywords;
   private String type;
   private int width ;
   private int height;
@@ -20,7 +17,6 @@ public class Image {
     this.id = null;
     this.name = name;
     this.data = data;
-    this.keywords = new ArrayList<>();
     this.hist1D = hist1D;
     this.hist2D = hist2D;
     this.hist3D = hist3D;
@@ -34,7 +30,6 @@ public class Image {
     this.id = id;
     this.name = name;
     this.data = data;
-    this.keywords = new ArrayList<>();
     this.hist1D = null;
     this.hist2D = null;
     this.hist3D = null;
@@ -79,14 +74,4 @@ public class Image {
   public byte[] getData() {
     return data;
   }
-
-  public List<String> getKeywords() {
-    return keywords;
-  }
-
-  public void addKeyword(final String keyword) {
-      if (!keywords.contains(keyword)) {
-        keywords.add(keyword);
-      }
-    }
 }

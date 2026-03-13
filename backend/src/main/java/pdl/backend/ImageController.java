@@ -100,11 +100,7 @@ public class ImageController {
       } catch (Exception e) {
           return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
       }
-  }
-<<<<<<< HEAD
-  
-=======
-
+}
   @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.DELETE)
   public ResponseEntity<?> deleteKeyword(@PathVariable long id,
                                         @RequestParam String tag) {
@@ -122,8 +118,7 @@ public class ImageController {
           // Keyword does not exist on this image
           return ResponseEntity.badRequest().body(e.getMessage());
       }
-  }
->>>>>>> 28e43a4 (add DELETE keyword endpoint)
+}
   @RequestMapping(value = "/images/{id}/metadata", method = RequestMethod.GET)
   public ResponseEntity<?>getMetadata(@PathVariable long id){
     Image img = imageDao.retrieve(id)

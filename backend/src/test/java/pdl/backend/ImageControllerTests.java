@@ -1,6 +1,7 @@
 package pdl.backend;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
@@ -12,6 +13,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import javax.imageio.ImageIO;
 
@@ -263,4 +265,68 @@ public class ImageControllerTests {
 				.param("keyword", "vacances"))
 				.andExpect(status().isNotFound());
 	}
+
+	@Test
+    public void getSimilarImagesShouldReturnSuccess() throws Exception {
+        // Mock de l'existence de l'image source
+        when(imageDAO.retrieve(1L)).thenReturn(Optional.of(image));
+        
+        // Mock du résultat retourné par le service
+        List<Map<String, Object>> mockResults = new ArrayList<>();
+        mockResults.add(Map.of("id", 2L, "score", 0.15));
+        mockResults.add(Map.of("id", 3L, "score", 0.42));
+        
+        when(imageService.searchSimilarImages(1L, "rgb", 2)).thenReturn(mockResults);
+
+        this.mockMvc.perform(get("/images/1/similar")
+                .param("descriptor", "rgb")
+                .param("number", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(2))
+                .andExpect(jsonPath("$[0].score").value(0.15))
+                .andExpect(jsonPath("$[1].id").value(3))
+                .andExpect(jsonPath("$.length()").value(2));
+
+        verify(imageService).searchSimilarImages(1L, "rgb", 2);
+    }
+
+    @Test
+    public void getSimilarImagesShouldReturnNotFound() throws Exception {
+        // Cas où l'image cible n'existe pas dans la base
+        when(imageDAO.retrieve(99L)).thenReturn(Optional.empty());
+
+        this.mockMvc.perform(get("/images/99/similar")
+                .param("descriptor", "rgb"))
+                .andExpect(status().isNotFound());
+
+        verify(imageService, never()).searchSimilarImages(anyLong(), anyString(), anyInt());
+    }
+
+    @Test
+    public void getSimilarImagesShouldReturnBadRequest() throws Exception {
+        // Cas où l'image existe mais le descripteur est farfelu
+        when(imageDAO.retrieve(1L)).thenReturn(Optional.of(image));
+
+        this.mockMvc.perform(get("/images/1/similar")
+                .param("descriptor", "invalid_type"))
+                .andExpect(status().isBadRequest());
+
+        verify(imageService, never()).searchSimilarImages(anyLong(), anyString(), anyInt());
+    }
+
+    @Test
+    public void getSimilarImagesShouldWorkWithDefaultLimit() throws Exception {
+        when(imageDAO.retrieve(1L)).thenReturn(Optional.of(image));
+        when(imageService.searchSimilarImages(1L, "hsv", 10)).thenReturn(new ArrayList<>());
+
+        // Test sans le paramètre "number" pour vérifier la valeur par défaut (10)
+        this.mockMvc.perform(get("/images/1/similar")
+                .param("descriptor", "hsv"))
+                .andExpect(status().isOk());
+
+        verify(imageService).searchSimilarImages(1L, "hsv", 10);
+    }
+
+
+
 }

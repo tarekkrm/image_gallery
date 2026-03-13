@@ -139,20 +139,25 @@ public class ImageSimilarityTests {
     // Tests
     // ---------------------------------------------------------------
 
+   // ---------------------------------------------------------------
+    // Tests
+    // ---------------------------------------------------------------
+
     @Test
     void testHappyPathSimilarityOrder() {
-        // Image A: [1.0, 0.0, ...] - reference
-        // Image B: [0.9, 0.1, ...] - close to A (Euclidean distance ≈ 0.14)
-        // Image C: [0.0, 1.0, ...] - far from A (Euclidean distance ≈ 1.41)
         long idA = createTestImage("ImageA", 1.0f, 0.0f);
         long idB = createTestImage("ImageB", 0.9f, 0.1f);
         long idC = createTestImage("ImageC", 0.0f, 1.0f);
 
-        List<Image> similar = imageService.searchSimilarImages(idA, "rgb", 10);
+        List<Map<String, Object>> similar = imageService.searchSimilarImages(idA, "rgb", 10);
 
         assertThat(similar).hasSize(2);
-        assertThat(similar.get(0).getId()).isEqualTo(idB); // The closest one first
-        assertThat(similar.get(1).getId()).isEqualTo(idC); // The farthest one second
+        // On vérifie les IDs dans la Map
+        assertThat(similar.get(0).get("id")).isEqualTo(idB); // Le plus proche en premier
+        assertThat(similar.get(1).get("id")).isEqualTo(idC); // Le plus éloigné en second
+        
+        // On vérifie que le score est bien présent
+        assertThat(similar.get(0)).containsKey("score");
     }
 
     @Test
@@ -160,15 +165,14 @@ public class ImageSimilarityTests {
         long idA = createTestImage("ImageA", 1.0f, 0.0f);
         createTestImage("ImageB", 0.5f, 0.5f);
 
-        List<Image> similar = imageService.searchSimilarImages(idA, "rgb", 10);
+        List<Map<String, Object>> similar = imageService.searchSimilarImages(idA, "rgb", 10);
 
-        // The source image should not appear in the results
-        assertThat(similar).extracting(Image::getId).doesNotContain(idA);
+        // L'image source ne doit pas apparaître dans les résultats
+        assertThat(similar).extracting(map -> map.get("id")).doesNotContain(idA);
     }
 
     @Test
     void testInvalidIdThrowsException() {
-        // ID 999999 does not exist - should throw IllegalArgumentException
         assertThrows(IllegalArgumentException.class, () ->
             imageService.searchSimilarImages(999999L, "rgb", 10)
         );
@@ -178,7 +182,6 @@ public class ImageSimilarityTests {
     void testInvalidDescriptorThrowsException() {
         long id = createTestImage("Test", 0.5f, 0.5f);
 
-        // Unknown descriptor type - should throw IllegalArgumentException
         assertThrows(IllegalArgumentException.class, () ->
             imageService.searchSimilarImages(id, "invalid_type", 10)
         );
@@ -186,10 +189,9 @@ public class ImageSimilarityTests {
 
     @Test
     void testEmptyResultsWhenSolo() {
-        // Only one image in the database - no other images to return
         long id = createTestImage("Solo", 0.5f, 0.5f);
 
-        List<Image> similar = imageService.searchSimilarImages(id, "rgb", 10);
+        List<Map<String, Object>> similar = imageService.searchSimilarImages(id, "rgb", 10);
 
         assertThat(similar).isEmpty();
     }
@@ -202,8 +204,7 @@ public class ImageSimilarityTests {
         createTestImage("ImageD", 0.4f, 0.30f);
         createTestImage("ImageE", 0.1f, 0.60f);
 
-        // Request only 2 results among the 4 other images
-        List<Image> similar = imageService.searchSimilarImages(idA, "rgb", 2);
+        List<Map<String, Object>> similar = imageService.searchSimilarImages(idA, "rgb", 2);
 
         assertThat(similar).hasSize(2);
     }
@@ -213,7 +214,6 @@ public class ImageSimilarityTests {
         long idA = createTestImage("ImageA", 1.0f, 0.0f);
         createTestImage("ImageB", 0.5f, 0.5f);
 
-        // All 3 descriptor types should work without error
         assertThat(imageService.searchSimilarImages(idA, "rgb",      10)).hasSize(1);
         assertThat(imageService.searchSimilarImages(idA, "hsv",      10)).hasSize(1);
         assertThat(imageService.searchSimilarImages(idA, "gradient", 10)).hasSize(1);

@@ -146,6 +146,30 @@ public class ImageControllerTests {
 	}
 
 	@Test
+	public void deleteKeywordShouldReturnSuccess() throws Exception {
+		when(imageDAO.retrieve(1L)).thenReturn(Optional.of(image));
+		this.mockMvc.perform(delete("/images/1/keywords").param("tag", "mer"))
+				.andExpect(status().isNoContent());
+		verify(imageDAO).deleteKeyword(1L, "mer");
+	}
+
+	@Test
+	public void deleteKeywordShouldReturnNotFound() throws Exception {
+		when(imageDAO.retrieve(0L)).thenReturn(Optional.empty());
+		this.mockMvc.perform(delete("/images/0/keywords").param("tag", "mer"))
+				.andExpect(status().isNotFound());
+		verify(imageDAO, never()).deleteKeyword(anyLong(), anyString());
+	}
+
+	@Test
+	public void deleteKeywordShouldReturnBadRequest() throws Exception {
+		when(imageDAO.retrieve(1L)).thenReturn(Optional.of(image));
+		doThrow(new IllegalArgumentException("Keyword not found"))
+				.when(imageDAO).deleteKeyword(1L, "inexistant");
+		this.mockMvc.perform(delete("/images/1/keywords").param("tag", "inexistant"))
+				.andExpect(status().isBadRequest());
+	}
+	@Test
 	public void getImageListShouldReturnKeywords() throws Exception {
 		when(imageDAO.retrieveAll()).thenReturn(new ArrayList<Image>());
 		this.mockMvc.perform(get("/images")).andExpect(status().isOk());

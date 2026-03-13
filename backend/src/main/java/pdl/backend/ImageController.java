@@ -2,12 +2,14 @@ package pdl.backend;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -173,37 +175,26 @@ public ResponseEntity<?> searchImages(
   }
 
 
-  @RequestMapping(value = "/images/{id}/similar", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
-  @ResponseBody
-  public ResponseEntity<?> getSimilarImages(@PathVariable long id,
-                                            @RequestParam(name = "descriptor") String descriptor,
-                                            @RequestParam(name = "limit", defaultValue = "10") int limit) {
-    try {
-      // Fetch similar images from the service
-      List<Image> similarImages = imageService.searchSimilarImages(id, descriptor, limit);
+  @GetMapping(value = "/images/{id}/similar", produces = MediaType.APPLICATION_JSON_VALUE)
+public ResponseEntity<?> getSimilarImages(
+        @PathVariable("id") long id,
+        @RequestParam(value = "number", defaultValue = "10") int number,
+        @RequestParam("descriptor") String descriptor) {
 
-      // Convert the list of Image objects into a JSON array
-      ArrayNode nodes = mapper.createArrayNode();
-      similarImages.forEach(img -> {
-        ObjectNode element = mapper.createObjectNode();
-        element.put("id", img.getId());
-        element.put("name", img.getName());
-
-        ArrayNode keywords = mapper.createArrayNode();
-        img.getKeywords().forEach(keywords::add);
-        element.set("keywords", keywords);
-        
-        nodes.add(element);
-      });
-
-      return ResponseEntity.ok(nodes);
-
-    } catch (IllegalArgumentException e) {
-      // Handle cases where ID doesn't exist or descriptor type is invalid
-      return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
-    } catch (Exception e) {
-      return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+    // 1. Vérifier si l'image existe (Erreur 404)
+    if (imageDao.retrieve(id).isEmpty()) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
     }
-  }
 
+    // 2. Vérifier si le descripteur est valide (Erreur 400)
+    List<String> validDescriptors = List.of("rgb", "hsv", "gradient");
+    if (!validDescriptors.contains(descriptor.toLowerCase())) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(Map.of("error", "Descripteur invalide. Valeurs acceptées : rgb, hsv, gradient."));
+    }
+
+    // 3. Récupérer et renvoyer la liste
+    List<Map<String, Object>> similar = imageService.searchSimilarImages(id, descriptor, number);
+    return ResponseEntity.ok(similar);
+}
 }

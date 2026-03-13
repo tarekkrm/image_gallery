@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import java.nio.file.Path;
 
 import org.springframework.core.io.ClassPathResource;
@@ -174,57 +175,33 @@ public List<String> retrieveAllKeywords() {
 }
 
 
-public List<Image> findSimilarImages(long targetImageId, String descriptorType, int limit) {
-    
-    // Determine the column to use based on the requested descriptor
+public List<Map<String, Object>> findSimilarImages(long targetImageId, String descriptorType, int limit) {
     String columnName = switch (descriptorType.toLowerCase()) {
-        case "rgb" -> "rgb_hist";
-        case "hsv" -> "hsv_hist";
+        case "rgb"      -> "rgb_hist";
+        case "hsv"      -> "hsv_hist";
         case "gradient" -> "gradient_hist";
-        default -> throw new IllegalArgumentException("Type de descripteur inconnu : " + descriptorType);
+        default -> throw new IllegalArgumentException("Unknown descriptor: " + descriptorType);
     };
-    
-    // SQL query with pgvector (<-> calculates the Euclidean distance)
-    String sql = String.format("""
-          SELECT d.img_id 
-          FROM descriptors d 
-          WHERE d.img_id != ? 
-          ORDER BY d.%s <-> (SELECT %s FROM descriptors WHERE img_id = ?) 
-          LIMIT ?
-          """, columnName, columnName);
-    
-    
 
-    try {
-          // Retrieve the list of IDs ordered by increasing distance
-          List<Long> similarIds = jdbcTemplate.queryForList(sql, Long.class, targetImageId, targetImageId, limit);
-          
-          // Rebuild the list of Image objects using the in-memory HashMap
-          List<Image> result = new ArrayList<>();
-          for (Long id : similarIds) {
-              Image img = images.get(id);
-              // Par :
-            if (img == null) {
-                // Reload from the DB if absent from the HashMap
-                img = jdbcTemplate.queryForObject(
-                    "SELECT id, name, type FROM images WHERE id = ?",
-                    (rs, rowNum) -> {
-                        try {
-                            byte[] data = new byte[]{};
-                            return new Image(rs.getLong("id"), rs.getString("name"), data);
-                        } catch (Exception e) { return null; }
-                    }, id);
-            }
-              if (img != null) {
-                  result.add(img);
-              }
-          }
-          return result;
-          
-      } catch (Exception e) {
-          System.err.println("Erreur lors de la recherche de similarité : " + e.getMessage());
-          return new ArrayList<>();
-      }
+    // <-> est l'opérateur pgvector pour la distance euclidienne
+    String sql = String.format("""
+        SELECT img_id,
+               (%s <-> (SELECT %s FROM descriptors WHERE img_id = ?)) AS score
+        FROM descriptors
+        WHERE img_id != ?
+        ORDER BY score ASC
+        LIMIT ?
+        """, columnName, columnName);
+
+    return jdbcTemplate.query(sql,
+        (rs, rowNum) -> {
+            Map<String, Object> result = new java.util.HashMap<>();
+            result.put("id", rs.getLong("img_id"));
+            result.put("score", rs.getDouble("score"));
+            return result;
+        },
+        targetImageId, targetImageId, limit
+    );
 }
 
 @Override

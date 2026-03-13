@@ -126,8 +126,12 @@ Retrieve the most similar images to a reference image.
 **Method:** `GET`  
 **Params:**
 - `descriptor` (required): `rgb`, `hsv`, or `gradient`.
-- `limit` (optional): Number of results (default: 10).
+- `number` (optional): The maximum number of results to return (default: 10).
+
+***Success Response (200 OK)***
+The result is a JSON array of objects, each containing the image identifier and its similarity score (a lower score indicates a higher similarity/closer distance).
 
 **Example Request:**
 ```bash
-curl "http://localhost:8080/images/42/similar?descriptor=hsv&limit=3"
+curl "http://localhost:8080/images/42/similar?number=3&descriptor=hsv"
+

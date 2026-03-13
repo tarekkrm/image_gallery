@@ -91,7 +91,7 @@ public class ImageService{
         Map<String, Object> response = new HashMap<>();
         response.put("name", img.getName());
         response.put("type",img.getType());
-        response.put("keywords" , img.getKeywords());
+        response.put("keywords", imageDao.getKeywords(img.getId()));
         response.put("size", img.getWidth() + "x" + img.getHeight());
         return response;
     }

@@ -96,13 +96,12 @@ public class ImageService{
         return response;
     }
 
-    public List<Image> searchSimilarImages(long imageId, String descriptorType, int limit) {
-        // Verify that the source image exists
-        if (imageDao.retrieve(imageId).isEmpty()) {
-            throw new IllegalArgumentException("L'image source avec l'ID " + imageId + " est introuvable.");
-        }
-        
-        return imageDao.findSimilarImages(imageId, descriptorType, limit);
+   // Changer la signature de retour
+public List<Map<String, Object>> searchSimilarImages(long imageId, String descriptorType, int limit) {
+    if (imageDao.retrieve(imageId).isEmpty()) {
+        throw new IllegalArgumentException("Image source introuvable : " + imageId);
     }
+    return imageDao.findSimilarImages(imageId, descriptorType, limit);
+}
 
 }

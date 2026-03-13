@@ -184,27 +184,6 @@ public ResponseEntity<?> getSimilarImages(
     // 1. Vérifier si l'image existe (Erreur 404)
     if (imageDao.retrieve(id).isEmpty()) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-      // Convert the list of Image objects into a JSON array
-      ArrayNode nodes = mapper.createArrayNode();
-      similarImages.forEach(img -> {
-        ObjectNode element = mapper.createObjectNode();
-        element.put("id", img.getId());
-        element.put("name", img.getName());
-
-        ArrayNode keywords = mapper.createArrayNode();
-        imageDao.getKeywords(img.getId()).forEach(keywords::add);
-        element.set("keywords", keywords);
-        
-        nodes.add(element);
-      });
-
-      return ResponseEntity.ok(nodes);
-
-    } catch (IllegalArgumentException e) {
-      // Handle cases where ID doesn't exist or descriptor type is invalid
-      return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
-    } catch (Exception e) {
-      return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
     }
 
     // 2. Vérifier si le descripteur est valide (Erreur 400)

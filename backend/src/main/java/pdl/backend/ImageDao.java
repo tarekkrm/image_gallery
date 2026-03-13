@@ -135,6 +135,26 @@ images.put(id, img);
     img.addKeyword(keyword);
   }
 
+  public void deleteKeyword(final long id, final String keyword) {
+    // Check that the keyword actually belongs to this image before deleting
+    Integer count = jdbcTemplate.queryForObject(
+        "SELECT COUNT(*) FROM image_keywords WHERE image_id = ? AND keyword = ?",
+        Integer.class, id, keyword
+    );
+    if (count == null || count == 0) {
+        throw new IllegalArgumentException("Keyword '" + keyword + "' not found for image " + id);
+    }
+    jdbcTemplate.update(
+        "DELETE FROM image_keywords WHERE image_id = ? AND keyword = ?",
+        id, keyword
+    );
+    // Also remove from in-memory store
+    Image img = images.get(id);
+    if (img != null) {
+        img.getKeywords().remove(keyword);
+    }
+}
+
 
  @Override
 public void delete(final Image img) {

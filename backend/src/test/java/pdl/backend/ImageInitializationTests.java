@@ -43,12 +43,20 @@ public class ImageInitializationTests {
   @BeforeEach
   public void setUp() throws Exception {
     doNothing().when(databaseService).afterPropertiesSet();
-    jdbcTemplate.update("DELETE FROM images");
+    
+    // ORDRE CRUCIAL : On supprime les "enfants" avant les "parents"
+    jdbcTemplate.update("DELETE FROM image_keywords"); // Supprime les mots-clés liés
+    jdbcTemplate.update("DELETE FROM descriptors");    // Supprime les vecteurs liés
+    jdbcTemplate.update("DELETE FROM images");         // On peut maintenant supprimer l'image
+    
     ReflectionTestUtils.setField(imageDao, "imagesDirPath", testImagesDir.toString());
   }
 
   @AfterEach
   public void tearDown() {
+    // Même ordre ici pour le nettoyage
+    jdbcTemplate.update("DELETE FROM image_keywords");
+    jdbcTemplate.update("DELETE FROM descriptors");
     jdbcTemplate.update("DELETE FROM images");
   }
 

@@ -11,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -197,4 +198,29 @@ public ResponseEntity<?> getSimilarImages(
     List<Map<String, Object>> similar = imageService.searchSimilarImages(id, descriptor, number);
     return ResponseEntity.ok(similar);
 }
+
+  public record ImageSearchRequest(String name, String format, Integer width, Integer height, List<String> keywords) {}
+
+  @GetMapping(value = "/images/search", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+  @ResponseBody
+  public ResponseEntity<?> searchImagesByBody(@RequestBody ImageSearchRequest request) {
+      
+      // Avec un record, on accède aux variables comme ça : request.name() (sans le "get")
+      List<Long> results = imageDao.search(
+          request.name(), 
+          request.format(), 
+          request.width(), 
+          request.height(), 
+          request.keywords()
+      );
+      
+      if (results.isEmpty()) {
+          return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+      }
+
+      ArrayNode nodes = mapper.createArrayNode();
+      results.forEach(nodes::add);
+      return ResponseEntity.ok(nodes);
+  }
+
 }

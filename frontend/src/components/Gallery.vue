@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue';
+import { ref, onMounted, watch, computed } from 'vue';
 import { 
   getAllImages, 
   deleteImage, 
   getImagePath, 
   getMetaData, 
-  getSimilarImages, // Assuming this is added to your http-api.ts
+  getSimilarImages, 
+  getAllKeywords, 
+  addKeyword,
   type Image, 
   type ImageMetadata 
 } from '../http-api';
@@ -28,10 +30,25 @@ const metaData = ref<ImageMetadata | null>(null);
 const similarImages = ref<SimilarImage[]>([]);
 const isSearchingSimilar = ref(false);
 
-// Settings
+// Search Settings
 const similarityCount = ref(5);
+const selectedDescriptor = ref('rgb'); 
 
-const selectedDescriptor = ref('rgb'); // Matching your colleague's Java switch: rgb, hsv, gradient
+// Keywords State
+const allKeywords = ref<string[]>([]);
+const newKeyword = ref('');
+const keywordError = ref('');
+const keywordSuccess = ref('');
+const showSuggestions = ref(false);
+
+// --- COMPUTED ---
+// Filtre la liste globale des mots-clés pour l'autocomplétion
+const filteredKeywords = computed(() => {
+  if (!newKeyword.value.trim()) return allKeywords.value;
+  return allKeywords.value.filter(kw =>
+    kw.toLowerCase().includes(newKeyword.value.toLowerCase())
+  );
+});
 
 // --- FUNCTIONS ---
 
@@ -42,16 +59,22 @@ const loadImages = async () => {
     images.value = await getAllImages();
   } catch (error) {
     errorMessage.value = 'Failed to load images from server';
-    console.error(error);
   } finally {
     isLoading.value = false;
   }
 };
 
+const loadKeywords = async () => {
+  try {
+    allKeywords.value = await getAllKeywords();
+  } catch (error) {
+    console.error('Error loading keywords:', error);
+  }
+};
+
 const loadMetaData = async (id: number) => {
   try {
-    const data = await getMetaData(id);
-    metaData.value = data;
+    metaData.value = await getMetaData(id);
   } catch (error) {
     console.error("Error loading metadata:", error);
   }
@@ -60,36 +83,14 @@ const loadMetaData = async (id: number) => {
 const loadSimilarImages = async (id: number) => {
   isSearchingSimilar.value = true;
   try {
-    // Calling the endpoint 
     const results = await getSimilarImages(id, selectedDescriptor.value, similarityCount.value);
     similarImages.value = results;
   } catch (error) {
-    console.error("Error loading similar images:", error);
     similarImages.value = [];
   } finally {
     isSearchingSimilar.value = false;
   }
 };
-
-// --- WATCHERS ---
-
-// Triggered when user selects a new image
-watch(() => selectedImage.value?.id, (newId) => {
-  if (newId) {
-    loadMetaData(newId);
-    loadSimilarImages(newId);
-  } else {
-    metaData.value = null;
-    similarImages.value = [];
-  }
-});
-
-// Auto-refresh similar images when settings change
-watch([similarityCount, selectedDescriptor], () => {
-  if (selectedImage.value) {
-    loadSimilarImages(selectedImage.value.id);
-  }
-});
 
 // --- ACTIONS ---
 
@@ -101,33 +102,77 @@ const closeDetail = () => {
   selectedImage.value = null;
 };
 
+const submitAddKeyword = async () => {
+  if (!newKeyword.value.trim() || !selectedImage.value) return;
+  
+  keywordError.value = '';
+  keywordSuccess.value = '';
+
+  try {
+    await addKeyword(selectedImage.value.id, newKeyword.value.trim());
+    
+    // Mise à jour locale immédiate pour l'UI
+    if (metaData.value && !metaData.value.keywords.includes(newKeyword.value.trim())) {
+      metaData.value.keywords.push(newKeyword.value.trim());
+    }
+    
+    // Ajout à la liste globale si nouveau
+    if (!allKeywords.value.includes(newKeyword.value.trim())) {
+      allKeywords.value.push(newKeyword.value.trim());
+    }
+
+    keywordSuccess.value = `Added!`;
+    newKeyword.value = '';
+    setTimeout(() => { keywordSuccess.value = ''; }, 3000);
+  } catch (error: any) {
+    keywordError.value = "Error adding keyword";
+  }
+};
+
+const selectKeyword = (kw: string) => {
+  newKeyword.value = kw;
+  showSuggestions.value = false;
+};
+
+const hideSuggestions = () => {
+  setTimeout(() => { showSuggestions.value = false; }, 200);
+};
+
 const removeImage = async (imageId: number) => {
-  if (!confirm('Are you sure you want to delete this image?')) return;
+  if (!confirm('Are you sure?')) return;
   try {
     await deleteImage(imageId);
     images.value = images.value.filter(img => img.id !== imageId);
     if (selectedImage.value?.id === imageId) closeDetail();
-  } catch (error: any) {
-    errorMessage.value = `Delete error: ${error.message}`;
-  }
+  } catch (error) { console.error(error); }
 };
 
 const downloadImage = async (image: Image) => {
-  try {
-    const response = await fetch(getImagePath(image.id));
-    const blob = await response.blob();
-    const url = window.URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `IMG_${image.name}.jpg`;
-    link.click();
-    window.URL.revokeObjectURL(url);
-  } catch (error) {
-    alert('Download failed');
-  }
+  const response = await fetch(getImagePath(image.id));
+  const blob = await response.blob();
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `IMG_${image.name}.jpg`;
+  link.click();
 };
 
-onMounted(loadImages);
+// --- WATCHERS ---
+watch(() => selectedImage.value?.id, (newId) => {
+  if (newId) {
+    loadMetaData(newId);
+    loadSimilarImages(newId);
+  }
+});
+
+watch([similarityCount, selectedDescriptor], () => {
+  if (selectedImage.value) loadSimilarImages(selectedImage.value.id);
+});
+
+onMounted(() => {
+  loadImages();
+  loadKeywords();
+});
 </script>
 
 <template>
@@ -135,7 +180,7 @@ onMounted(loadImages);
     <h2>Interactive Media Library</h2>
 
     <div v-if="isLoading" class="status-box">
-      <p>Loading images...</p>
+      <p>Loading collection...</p>
     </div>
 
     <div v-else-if="errorMessage" class="status-box error">
@@ -152,11 +197,10 @@ onMounted(loadImages);
     ></ImageCarousel>
 
     <div v-else-if="images.length === 0" class="status-box">
-      <p>No images found in database.</p>
+      <p>No images in database.</p>
     </div>
 
     <div v-else-if="selectedImage" class="detail-view"> 
-      
       <div class="header-actions">
         <button @click="closeDetail" class="back-btn">← Back to gallery</button>
       </div>
@@ -170,263 +214,109 @@ onMounted(loadImages);
           <section class="metadata-info" v-if="metaData">
             <h3>Information</h3>
             <p><strong>Name:</strong> {{ metaData.name }}</p>
-            <p><strong>Type:</strong> {{ metaData.type }}</p>
             <p><strong>Resolution:</strong> {{ metaData.size }}</p>
             
-            <div class="tags-container" v-if="metaData.keywords && metaData.keywords.length > 0">
+            <div class="tags-container">
               <span v-for="tag in metaData.keywords" :key="tag" class="keyword-tag">
                 #{{ tag }}
               </span>
             </div>
+
+            <div class="add-keyword-area">
+              <div class="input-wrapper">
+                <input
+                  v-model="newKeyword"
+                  type="text"
+                  placeholder="Add keyword..."
+                  @keyup.enter="submitAddKeyword"
+                  @focus="showSuggestions = true"
+                  @blur="hideSuggestions"
+                />
+                <ul v-if="showSuggestions && filteredKeywords.length > 0" class="suggestions-list">
+                  <li v-for="kw in filteredKeywords" :key="kw" @mousedown="selectKeyword(kw)">
+                    {{ kw }}
+                  </li>
+                </ul>
+              </div>
+              <button class="add-btn" @click="submitAddKeyword">Add</button>
+            </div>
+            <p v-if="keywordSuccess" class="kw-success">{{ keywordSuccess }}</p>
           </section>
+
+          <hr class="separator" />
 
           <section class="settings">
             <h3>Similarity Search</h3>
-            
             <div class="control-group">
-              <label>Images to display: <strong>{{ similarityCount }}</strong></label>
+              <label>Display: <strong>{{ similarityCount }}</strong> images</label>
               <input type="range" v-model="similarityCount" min="1" max="24" />
             </div>
-
             <div class="control-group">
-              <label>Descriptor Type</label>
+              <label>Algorithm</label>
               <select v-model="selectedDescriptor">
                 <option value="rgb">RGB Histogram</option>
                 <option value="hsv">HSV Histogram</option>
-                <option value="gradient">Gradient Histogram</option>
+                <option value="gradient">Gradient</option>
               </select>
             </div>
           </section>
 
           <button class="download-btn" @click="downloadImage(selectedImage)">
-            ⬇️ Download Image
+            ⬇️ Download Original
           </button>
         </aside>
       </div> 
 
       <section class="similar-section">
-        <h3>Similar Images</h3>
-        
-        <div v-if="isSearchingSimilar" class="loading-similar">
-          Searching for matches...
-        </div>
-
-        <div v-else-if="similarImages.length > 0" class="similar-grid">
-          <div v-for="sim in similarImages" :key="sim.id" class="similar-card" @click="openImage({id: sim.id, name: 'Similar Image'} as Image)">
+        <h3>Similar Results</h3>
+        <div v-if="isSearchingSimilar" class="loading-similar">Finding matches...</div>
+        <div v-else class="similar-grid">
+          <div v-for="sim in similarImages" :key="sim.id" class="similar-card" @click="openImage({id: sim.id, name: 'Similar'} as Image)">
             <img :src="getImagePath(sim.id)" alt="Similar" />
             <div class="score-badge">Score: {{ sim.score.toFixed(4) }}</div>
           </div>
         </div>
-
-        <div v-else class="placeholder-box">
-          <p>No similar images found with current settings.</p>
-        </div>
       </section>
-
     </div> 
   </div> 
 </template>
 
 <style scoped>
-.gallery-container {
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 20px;
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-}
+.gallery-container { max-width: 1400px; margin: 0 auto; padding: 20px; font-family: 'Inter', sans-serif; }
+.detail-view { display: flex; flex-direction: column; gap: 30px; animation: slideUp 0.4s ease-out; }
+.main-detail-content { display: flex; gap: 30px; align-items: flex-start; }
 
-h2 {
-  color: #2d3748;
-  text-align: center;
-  margin-bottom: 2rem;
-}
+/* Image Display */
+.image-focus { flex: 2; background: #1a202c; padding: 15px; border-radius: 16px; display: flex; justify-content: center; }
+.image-focus img { max-width: 100%; max-height: 70vh; object-fit: contain; border-radius: 8px; }
 
-.status-box {
-  text-align: center;
-  padding: 60px;
-  background: #f7fafc;
-  border-radius: 12px;
-  color: #718096;
-}
+/* Side Panel */
+.side-panel { flex: 1; background: white; padding: 25px; border-radius: 16px; border: 1px solid #e2e8f0; position: sticky; top: 20px; }
+.separator { margin: 20px 0; border: none; border-top: 1px solid #edf2f7; }
 
-.status-box.error {
-  background: #fff5f5;
-  color: #c53030;
-  border: 1px solid #feb2b2;
-}
+/* Keywords UI */
+.tags-container { display: flex; flex-wrap: wrap; gap: 6px; margin: 15px 0; }
+.keyword-tag { background: #e0e7ff; color: #3730a3; padding: 4px 10px; border-radius: 12px; font-size: 13px; font-weight: 600; }
+.add-keyword-area { display: flex; gap: 8px; margin-top: 10px; }
+.input-wrapper { position: relative; flex: 1; }
+.input-wrapper input { width: 100%; padding: 8px; border: 1px solid #cbd5e0; border-radius: 6px; }
+.suggestions-list { position: absolute; bottom: 100%; left: 0; right: 0; background: white; border: 1px solid #cbd5e0; border-radius: 6px; z-index: 100; max-height: 120px; overflow-y: auto; box-shadow: 0 -4px 6px -1px rgba(0,0,0,0.1); }
+.suggestions-list li { padding: 8px; cursor: pointer; }
+.suggestions-list li:hover { background: #f0f4ff; }
+.add-btn { background: #6366f1; color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; }
 
-.header-actions {
-  margin-bottom: 20px;
-}
+/* Similar Grid */
+.similar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 20px; margin-top: 20px; }
+.similar-card { cursor: pointer; border-radius: 8px; overflow: hidden; position: relative; transition: transform 0.2s; }
+.similar-card img { width: 100%; height: 120px; object-fit: cover; }
+.score-badge { position: absolute; bottom: 0; width: 100%; background: rgba(0,0,0,0.7); color: white; font-size: 10px; text-align: center; padding: 3px; }
 
-.back-btn {
-  padding: 10px 18px;
-  background: #edf2f7;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  transition: all 0.2s;
-}
+/* Utils */
+.back-btn { padding: 10px 18px; background: #f1f5f9; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; }
+.control-group { margin-bottom: 15px; display: flex; flex-direction: column; gap: 5px; }
+.download-btn { width: 100%; margin-top: 15px; padding: 14px; background: #10b981; color: white; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; }
+.status-box { text-align: center; padding: 60px; background: #f8fafc; border-radius: 12px; }
+.kw-success { color: #10b981; font-size: 12px; margin-top: 5px; }
 
-.back-btn:hover {
-  background: #cbd5e0;
-  transform: translateX(-4px);
-}
-
-.detail-view {
-  display: flex;
-  flex-direction: column;
-  gap: 30px;
-  animation: slideUp 0.4s ease-out;
-}
-
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.main-detail-content {
-  display: flex;
-  gap: 30px;
-  align-items: flex-start;
-}
-
-.image-focus {
-  flex: 2;
-  background: #1a202c;
-  padding: 15px;
-  border-radius: 16px;
-  display: flex;
-  justify-content: center;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
-}
-
-.image-focus img {
-  max-width: 100%;
-  max-height: 70vh;
-  object-fit: contain;
-  border-radius: 8px;
-}
-
-.side-panel {
-  flex: 1;
-  background: white;
-  padding: 25px;
-  border-radius: 16px;
-  border: 1px solid #e2e8f0;
-  position: sticky;
-  top: 20px;
-}
-
-.side-panel h3 {
-  margin-bottom: 1rem;
-  font-size: 1.25rem;
-  border-bottom: 2px solid #edf2f7;
-  padding-bottom: 10px;
-}
-
-.metadata-info p {
-  margin: 10px 0;
-  font-size: 0.95rem;
-}
-
-.keyword-tag {
-  display: inline-block;
-  background: #e2e8f0;
-  color: #4a5568;
-  padding: 2px 8px;
-  border-radius: 4px;
-  margin-right: 5px;
-  margin-top: 5px;
-  font-size: 0.85rem;
-}
-
-.control-group {
-  margin-bottom: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.control-group label {
-  font-size: 0.9rem;
-  color: #4a5568;
-}
-
-.control-group select {
-  padding: 10px;
-  border-radius: 8px;
-  border: 1px solid #cbd5e0;
-}
-
-.download-btn {
-  width: 100%;
-  padding: 14px;
-  background: #38a169;
-  color: white;
-  border: none;
-  border-radius: 10px;
-  font-weight: bold;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.download-btn:hover { background: #2f855a; }
-
-.similar-section {
-  padding-top: 20px;
-  border-top: 2px solid #edf2f7;
-}
-
-.similar-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 20px;
-  margin-top: 20px;
-}
-
-.similar-card {
-  position: relative;
-  cursor: pointer;
-  border-radius: 8px;
-  overflow: hidden;
-  transition: transform 0.2s;
-}
-
-.similar-card:hover {
-  transform: scale(1.05);
-}
-
-.similar-card img {
-  width: 100%;
-  height: 120px;
-  object-fit: cover;
-}
-
-.score-badge {
-  background: rgba(0,0,0,0.7);
-  color: white;
-  font-size: 0.75rem;
-  padding: 2px 5px;
-  text-align: center;
-}
-
-.placeholder-box, .loading-similar {
-  background: #edf2f7;
-  padding: 40px;
-  border-radius: 12px;
-  text-align: center;
-  color: #718096;
-}
-
-@media (max-width: 1024px) {
-  .main-detail-content {
-    flex-direction: column;
-  }
-  .side-panel {
-    width: 100%;
-    position: static;
-  }
-}
+@media (max-width: 1024px) { .main-detail-content { flex-direction: column; } }
 </style>

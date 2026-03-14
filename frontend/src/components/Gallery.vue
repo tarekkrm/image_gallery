@@ -30,7 +30,7 @@ const isSearchingSimilar = ref(false);
 
 // Settings
 const similarityCount = ref(5);
-const minScore = ref(0.8); // Note: In Euclidean distance, lower is usually better, adjust logic as needed
+
 const selectedDescriptor = ref('rgb'); // Matching your colleague's Java switch: rgb, hsv, gradient
 
 // --- FUNCTIONS ---
@@ -61,7 +61,7 @@ const loadSimilarImages = async (id: number) => {
   isSearchingSimilar.value = true;
   try {
     // Calling the endpoint 
-    const results = await getSimilarImages(id, selectedDescriptor.value, 2);
+    const results = await getSimilarImages(id, selectedDescriptor.value, similarityCount.value);
     similarImages.value = results;
   } catch (error) {
     console.error("Error loading similar images:", error);

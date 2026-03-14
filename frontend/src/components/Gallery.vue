@@ -155,6 +155,10 @@ const submitAddKeyword = async () => {
   }
 };
 
+const hideSuggestions = () => {
+  setTimeout(() => { showSuggestions.value = false; }, 200);
+};
+
 onMounted(() => {
   loadImages();
   loadKeywords();
@@ -218,8 +222,7 @@ onMounted(() => {
                 placeholder="Add a keyword..."
                 @keyup.enter="submitAddKeyword"
                 @focus="showSuggestions = true"
-                @blur="setTimeout(() => showSuggestions = false, 200)"
-              />
+                @blur="hideSuggestions"              />
               <ul v-if="showSuggestions && filteredKeywords.length > 0" class="suggestions-list">
                 <li v-for="kw in filteredKeywords" :key="kw" @mousedown="selectKeyword(kw)">
                   {{ kw }}

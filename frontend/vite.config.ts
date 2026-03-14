@@ -9,6 +9,9 @@ export default defineConfig({
     proxy: {
       '^/images': {
         target: 'http://localhost:8080' // Spring boot backend address
+      },
+      '^/keywords': {    
+    target: 'http://localhost:8080'
       }
     }
   }

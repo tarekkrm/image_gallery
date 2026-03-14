@@ -6,6 +6,7 @@ export interface Image {
     type : string;
     width : number;
     height : number;
+    keywords: string[];
 }
 
 /**
@@ -66,6 +67,33 @@ export async function deleteImage(imageId: number): Promise<void> {
         }
     } catch (error) {
         console.error('Erreur lors de la suppression:', error);
+        throw error;
+    }
+}
+
+/**
+ * Récupère la liste de tous les mots-clés du serveur
+ */
+export async function getAllKeywords(): Promise<string[]> {
+    try {
+        const response = await axios.get('/keywords');
+        return response.data;
+    } catch (error) {
+        console.error('Erreur lors de la récupération des mots-clés:', error);
+        throw error;
+    }
+}
+
+/**
+ * Ajoute un mot-clé à une image
+ */
+export async function addKeyword(imageId: number, tag: string): Promise<void> {
+    try {
+        await axios.put(`/images/${imageId}/keywords`, null, {
+            params: { tag }
+        });
+    } catch (error) {
+        console.error('Erreur lors de l\'ajout du mot-clé:', error);
         throw error;
     }
 }

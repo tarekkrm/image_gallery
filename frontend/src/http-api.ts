@@ -95,12 +95,13 @@ export async function getMetaData(imageId: number): Promise<any> {
  * @param descriptor The algorithm to use (rgb, hsv, or gradient)
  * @param limit The maximum number of results to return
  */
-export async function getSimilarImages(id: number, descriptor: string, limit: number): Promise<any> {
+export async function getSimilarImages(id: number, descriptor: string, number: number): Promise<any> {
     try {
         const response = await axios.get(`/images/${id}/similar`, {
             params: {
-                descriptor: descriptor,
-                limit: limit
+                number: number,
+                descriptor: descriptor
+                
             }
         });
         

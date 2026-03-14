@@ -9,7 +9,8 @@ const props = defineProps<{// parent (gallery component) send images
 const emit = defineEmits<{
   (e: 'select', image: Image): void
   (e: 'delete', id: number): void
-}>(); //event that could be send to parent component 
+  (e: 'download', image: Image): void 
+}>();//event that could be send to parent component 
 
 const currentIndex = ref(0);
 
@@ -49,6 +50,9 @@ const goTo = (index: number) => {
             <button class="btn-delete-mini" @click.stop="emit('delete', image.id)">
               Delete
             </button>
+            <button class="btn-action btn-download" @click.stop="emit('download', image)">
+                Download
+              </button>
           </div>
         </div>
       </div>
@@ -161,5 +165,34 @@ const goTo = (index: number) => {
 .dot.active {
   background: var(--primary-color);
   transform: scale(1.3);
+}
+
+.carousel-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.btn-action {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: opacity 0.2s;
+}
+
+.btn-action:hover {
+  opacity: 0.8;
+}
+
+.btn-download {
+  background-color: #28a745;
+  color: white;
+}
+
+.btn-delete-mini {
+  background-color: #dc3545;
+  color: white;
 }
 </style>

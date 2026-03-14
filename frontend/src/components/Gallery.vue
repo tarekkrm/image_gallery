@@ -52,6 +52,47 @@ const removeImage = async (imageId: number) => {
 };
 
 /**
+ * CLIENT-SIDE DOWNLOAD LOGIC
+ * Fetches the image as a blob to force the browser's "Save As" behavior
+ */
+const downloadImage = async (image: Image) => {
+  try {
+    const imageUrl = getImagePath(image.id);
+    
+    // Fetch the image as a Blob
+    const response = await fetch(imageUrl);
+    if (!response.ok) throw new Error('Network response was not ok');
+    const blob = await response.blob();
+    
+    // Create a temporary object URL
+    const url = window.URL.createObjectURL(blob);
+    
+    // Create a hidden <a> element
+    const link = document.createElement('a');
+    link.style.display = 'none';
+    link.href = url;
+    
+    // Format a nice filename (e.g., "IMG_cat.jpg")
+    const extension = image.name.includes('.') ? '' : '.jpg'; // Fallback extension if missing
+    link.download = `IMG_${image.name}${extension}`;
+    
+    // Trigger download and cleanup
+    document.body.appendChild(link);
+    link.click();
+    
+    // Small delay to ensure the download starts before revoking the URL
+    setTimeout(() => {
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    }, 100);
+    
+  } catch (error) {
+    console.error('Erreur lors du téléchargement de l\'image:', error);
+    alert('Impossible de télécharger l\'image.');
+  }
+};
+
+/**
  * Ouvre une image en grand
  */
 const openImage = (image: Image) => {
@@ -90,9 +131,13 @@ onMounted(() => {
       <p>Aucune image disponible</p>
     </div>
 
-    <ImageCarousel v-else  :images = "images"
-    @select = "openImage"
-    @delete="removeImage" />
+    <ImageCarousel 
+      v-else  
+      :images="images"
+      @select="openImage"
+      @delete="removeImage" 
+      @download="downloadImage"
+    />
 
     <!-- Modal pour afficher l'image en grand -->
     <div v-if="selectedImage" class="modal" @click="closeImage">
@@ -100,6 +145,9 @@ onMounted(() => {
         <button class="close-btn" @click="closeImage">&times;</button>
         <img :src="getImagePath(selectedImage.id)" :alt="selectedImage.name" />
         <p>{{ selectedImage.name }}</p>
+        <button class="modal-download-btn" @click="downloadImage(selectedImage)">
+          ⬇️ Télécharger l'image
+        </button>
       </div>
     </div>
   </div>
@@ -309,5 +357,23 @@ h2 {
   .gallery-container {
     padding: 10px;
   }
+}
+
+.modal-download-btn {
+  margin-top: 15px;
+  padding: 10px 20px;
+  background-color: var(--primary-color, #4CAF50);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: transform 0.2s, background-color 0.2s;
+}
+
+.modal-download-btn:hover {
+  background-color: #45a049;
+  transform: translateY(-2px);
 }
 </style>

@@ -80,8 +80,16 @@ The following RESTful endpoints are exposed by the server:
 | DELETE | /images/{id}                    | Deletes an image from disk and database     | 204     | 404             |
 | GET    | /images/{id}/metadata           | Returns metadata for a specific image       | 200     | 404             |
 | PUT    | /images/{id}/keywords?tag=TAG   | Adds a keyword to an image                  | 204     | 404, 400        |
-| GET    | /images/search                  | Searches images by attributes (see below)   | 200     | 404             |
+| GET    | /images/search                  | Searches images by attributes               | 200     | 404             |
+| DELETE | /images/{id}/keywords?tag=TAG   | Removes a keyword from an image             | 204     | 404, 400        |
+| GET	| /images/{id}/metadata	           | Returns metadata for a specific image	     |   200	 | 404
 
+*** Example for search images by attributes
+```bash
+`curl -X GET http://localhost:8080/images/search \                 
+     -H "Content-Type: application/json" \
+     -d '{"format":"image/jpeg", "keywords":["vacances"]}'`
+```
 Search parameters (`/images/search`)
 
 All parameters are optional and combined with AND logic.

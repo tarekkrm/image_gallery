@@ -29,6 +29,9 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.hamcrest.Matchers.hasSize;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 @SpringBootTest
 @AutoConfigureMockMvc
 @EnableAutoConfiguration(exclude = { DataSourceAutoConfiguration.class,
@@ -41,6 +44,8 @@ public class ImageControllerTests {
 	private Image image;
 	@MockitoBean
 	private ImageService imageService;
+	@Autowired
+	private ObjectMapper objectMapper;
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -327,6 +332,64 @@ public class ImageControllerTests {
         verify(imageService).searchSimilarImages(1L, "hsv", 10);
     }
 
+	@Test
+    public void searchImagesByBodyShouldReturnSuccess() throws Exception {
+        // 1. Préparation des données simulées
+        List<Long> results = List.of(10L, 20L);
+        // On crée l'objet de requête (le record/classe défini dans ton Controller)
+        ImageController.ImageSearchRequest searchRequest = new ImageController.ImageSearchRequest(
+            "vacances", "image/jpeg", null, null, null
+        );
+
+        // 2. Simulation du comportement du DAO
+        when(imageDAO.search("vacances", "image/jpeg", null, null, null))
+            .thenReturn(results);
+
+        // 3. Exécution de la requête avec un Body JSON
+        this.mockMvc.perform(get("/images/search")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(searchRequest))) // Convertit l'objet en JSON
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0]").value(10))
+                .andExpect(jsonPath("$[1]").value(20));
+
+        // 4. Vérification que le DAO a bien reçu les bons paramètres
+        verify(imageDAO).search("vacances", "image/jpeg", null, null, null);
+    }
+
+    @Test
+    public void searchImagesByBodyShouldReturnNotFound() throws Exception {
+        ImageController.ImageSearchRequest searchRequest = new ImageController.ImageSearchRequest(
+            "introuvable", null, null, null, null
+        );
+
+        // Simulation d'une liste vide
+        when(imageDAO.search("introuvable", null, null, null, null))
+            .thenReturn(new ArrayList<>());
+
+        this.mockMvc.perform(get("/images/search")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(searchRequest)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    public void searchImagesByBodyWithKeywordsShouldReturnSuccess() throws Exception {
+        List<String> tags = List.of("mer", "soleil");
+        ImageController.ImageSearchRequest searchRequest = new ImageController.ImageSearchRequest(
+            null, null, null, null, tags
+        );
+
+        when(imageDAO.search(null, null, null, null, tags))
+            .thenReturn(List.of(1L));
+
+        this.mockMvc.perform(get("/images/search")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(searchRequest)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0]").value(1));
+    }
 
 
 }

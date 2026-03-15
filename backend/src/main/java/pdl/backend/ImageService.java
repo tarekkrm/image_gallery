@@ -1,21 +1,24 @@
 package pdl.backend;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.List;
-import java.io.ByteArrayInputStream; 
-import boofcv.io.image.ConvertBufferedImage;
-import boofcv.struct.image.GrayU8;
-import boofcv.struct.image.GrayF32;
-import boofcv.struct.image.Planar;
-import java.awt.image.BufferedImage;
+import java.util.Map;
+
 import javax.imageio.ImageIO;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
-import java.util.Map;
-import java.util.HashMap;
+import org.springframework.stereotype.Service;
+
+import boofcv.io.image.ConvertBufferedImage;
+import boofcv.struct.image.GrayF32;
+import boofcv.struct.image.GrayU8;
+import boofcv.struct.image.Planar;
 
 
 @Service
@@ -63,9 +66,9 @@ public class ImageService{
         float[] hist3D = descriptorService.computeRGBHistogram(planarRgb);
 
         //create img and set the same id than DB
-        Image img = new Image(name,data,hist1D,hist2D,hist3D,width,height,type);
+        Image img = new Image(name,data,width,height,type);
         
-        long id = imageDao.create(img);
+        long id = imageDao.create(img,hist1D,hist2D,hist3D);
         img.setId(id);
 
         //Create serial path base to id and store img on this file
@@ -76,7 +79,6 @@ public class ImageService{
             fos.write(img.getData());
         } catch (IOException e) {
             throw new RuntimeException(e);
-      //TODO specify exception
     }
     } catch(IOException e){
             throw new RuntimeException(e);
@@ -96,7 +98,6 @@ public class ImageService{
         return response;
     }
 
-   // Changer la signature de retour
 public List<Map<String, Object>> searchSimilarImages(long imageId, String descriptorType, int limit) {
     if (imageDao.retrieve(imageId).isEmpty()) {
         throw new IllegalArgumentException("Image source introuvable : " + imageId);

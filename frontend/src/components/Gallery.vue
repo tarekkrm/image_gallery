@@ -8,6 +8,7 @@ import {
   getSimilarImages, 
   getAllKeywords, 
   addKeyword,
+  deleteKeyword,
   searchImageIds,
   type Image, 
   type ImageMetadata 
@@ -40,7 +41,6 @@ const allKeywords = ref<string[]>([]);
 const newKeyword = ref('');
 const keywordError = ref('');
 const keywordSuccess = ref('');
-const showSuggestions = ref(false);
 
 
 // SEARCH STATE
@@ -176,13 +176,23 @@ const submitAddKeyword = async () => {
   }
 };
 
-const selectKeyword = (kw: string) => {
-  newKeyword.value = kw;
-  showSuggestions.value = false;
+const submitDeleteKeyword = async (kw: string) => {
+  try {
+    await deleteKeyword(selectedImage.value!.id, kw);
+    // Update metaData since that's what's displayed
+    if (metaData.value) {
+      metaData.value.keywords = metaData.value.keywords.filter(k => k !== kw);
+    }
+    // Refresh global keywords list from server
+    await loadKeywords();
+  } catch (error: any) {
+    keywordError.value = `Error deleting keyword: ${error.response?.data || error.message}`;
+    setTimeout(() => { keywordError.value = ''; }, 3000);
+  }
 };
 
-const hideSuggestions = () => {
-  setTimeout(() => { showSuggestions.value = false; }, 200);
+const selectKeyword = (kw: string) => {
+  newKeyword.value = kw;
 };
 
 const removeImage = async (imageId: number) => {
@@ -295,6 +305,7 @@ onMounted(() => {
             <div class="tags-container">
               <span v-for="tag in metaData.keywords" :key="tag" class="keyword-tag">
                 #{{ tag }}
+                <button class="kw-delete-btn" @mousedown.prevent="submitDeleteKeyword(tag)">✕</button>
               </span>
             </div>
 
@@ -305,18 +316,24 @@ onMounted(() => {
                   type="text"
                   placeholder="Add keyword..."
                   @keyup.enter="submitAddKeyword"
-                  @focus="showSuggestions = true"
-                  @blur="hideSuggestions"
                 />
-                <ul v-if="showSuggestions && filteredKeywords.length > 0" class="suggestions-list">
-                  <li v-for="kw in filteredKeywords" :key="kw" @mousedown="selectKeyword(kw)">
-                    {{ kw }}
-                  </li>
-                </ul>
               </div>
               <button class="add-btn" @click="submitAddKeyword">Add</button>
             </div>
+
+            <div v-if="filteredKeywords.length > 0" class="suggestion-tags">
+              <span class="suggestion-label">Available keywords:</span>
+              <span 
+                v-for="kw in filteredKeywords" 
+                :key="kw" 
+                class="suggestion-tag"
+                @click="selectKeyword(kw)"
+              >
+                {{ kw }}
+              </span>
+            </div>
             <p v-if="keywordSuccess" class="kw-success">{{ keywordSuccess }}</p>
+            <p v-if="keywordError" class="kw-error">{{ keywordError }}</p>
           </section>
 
           <hr class="separator" />
@@ -372,7 +389,10 @@ onMounted(() => {
 
 /* Keywords UI */
 .tags-container { display: flex; flex-wrap: wrap; gap: 6px; margin: 15px 0; }
-.keyword-tag { background: #e0e7ff; color: #3730a3; padding: 4px 10px; border-radius: 12px; font-size: 13px; font-weight: 600; }
+.keyword-tag { background: #e0e7ff; color: #3730a3; padding: 4px 10px; border-radius: 12px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;}
+.kw-delete-btn { background: none; border: none; color: #3730a3; cursor: pointer; font-size: 11px; padding: 0; line-height: 1; }
+.kw-delete-btn:hover { color: #dc3545; }
+.kw-error { color: #dc3545; font-size: 12px; margin-top: 5px; }
 .add-keyword-area { display: flex; gap: 8px; margin-top: 10px; }
 .input-wrapper { position: relative; flex: 1; }
 .input-wrapper input { width: 100%; padding: 8px; border: 1px solid #cbd5e0; border-radius: 6px; }
@@ -380,6 +400,10 @@ onMounted(() => {
 .suggestions-list li { padding: 8px; cursor: pointer; }
 .suggestions-list li:hover { background: #f0f4ff; }
 .add-btn { background: #6366f1; color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; }
+.suggestion-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.suggestion-tag { background: #f0f4ff; color: #6366f1; border: 1px solid #c7d2fe; padding: 3px 10px; border-radius: 12px; font-size: 12px; cursor: pointer; transition: background 0.2s; }
+.suggestion-tag:hover { background: #e0e7ff; }
+.suggestion-label { font-size: 11px; color: #94a3b8; width: 100%; margin-bottom: 2px; }
 
 /* Similar Grid */
 .similar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 20px; margin-top: 20px; }

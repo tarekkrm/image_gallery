@@ -53,7 +53,7 @@ import { RouterLink, RouterView } from 'vue-router'
   top: 0;
   z-index: 1000;
   padding: 0.5rem 1rem;
-  backdrop-filter: blur(8px); /* Petit effet de flou moderne */
+  backdrop-filter: blur(8px); /* Small modern blur effect */
 }
 
 .nav-container {
@@ -96,7 +96,7 @@ import { RouterLink, RouterView } from 'vue-router'
   background-color: rgba(100, 108, 255, 0.1);
 }
 
-/* --- L'état "Actif" pour ne pas se perdre --- */
+/* --- Active state to not get lost --- */
 .router-link-active.nav-item {
   opacity: 1;
   color: var(--primary-color);
@@ -121,7 +121,7 @@ import { RouterLink, RouterView } from 'vue-router'
   border-top: 1px solid var(--border-color);
 }
 
-/* --- Animation de transition entre les pages --- */
+/* --- Transition animation between pages --- */
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity 0.2s ease;

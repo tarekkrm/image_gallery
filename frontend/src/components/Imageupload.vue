@@ -18,7 +18,7 @@ const handleFileUpload = (event: Event) => {
 
 const submitFile = async () => {
   if (!file.value) {
-    console.log('Veuillez sélectionner un fichier');
+    console.log('Please select a file');
     return;
   }
 
@@ -34,7 +34,7 @@ const submitFile = async () => {
       }
     });
 
-    uploadMessage.value = '✓ Upload réussi !';
+    uploadMessage.value = '✓ Upload successful!';
     file.value = null;
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
     if (fileInput) fileInput.value = '';

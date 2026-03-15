@@ -70,7 +70,7 @@ public class DescriptorServiceTests {
         float[] hist = service.computeHSVHistogram(hsvImage);
 
     // if 12 bins H and 8 bins S (Total 96)
-    // Red (H=0, S=1) must be in bin H=0 et S=7 (last saturation bin)
+    // Red (H=0, S=1) must be in bin H=0 and S=7 (last saturation bin)
     // Index = binH * numBinsS + binS = 0 * 8 + 7 = 7
         assertEquals(1.0f, hist[7], 0.001f, "red must be in saturation bin of first hue");
         assertEquals(0.0f, hist[0], 0.001f, "bin 0 (S=0) must be empty");
@@ -91,7 +91,7 @@ public class DescriptorServiceTests {
         int hBins = 12;
         int sBins = 8;
         int expectedBinH = (int) (testHue / (2.0f * (float)Math.PI) * hBins);
-        int expectedBinS = 0; // Car S=0.0
+        int expectedBinS = 0; // Because S=0.0
         int expectedIndex = expectedBinH * sBins + expectedBinS;
 
         assertEquals(1.0f, hist[expectedIndex], 0.001f, 

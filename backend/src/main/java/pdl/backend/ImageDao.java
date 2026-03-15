@@ -59,7 +59,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
 
   @Override
   public long create(final Image img,float[] hist1D,float[] hist2D,float[] hist3D) {
-    // 1) INSERT sans id (PostgreSQL le génère)
+    // 1) INSERT without id (PostgreSQL genrates it automatically)
     KeyHolder keyHolder = new GeneratedKeyHolder();
     jdbcTemplate.update(connection -> {
       PreparedStatement ps = connection.prepareStatement(
@@ -76,7 +76,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     float[] hsv = hist2D; // 96 dimensions
     float[] grad = hist1D; //512 dimensions
 
-    // 2) récupérer l'id généré (extraire spécifiquement la clé "id")
+    // 2) retrieve the generated id (extract specifically the "id" key)
     Long id = ((Number) keyHolder.getKeys().get("id")).longValue();
 
     
@@ -142,12 +142,12 @@ public class ImageDao implements Dao<Image>, InitializingBean {
 public void delete(final Image img) {
     this.jdbcTemplate.update("DELETE FROM images WHERE id = ?", img.getId());
     
-    // Utiliser le vrai nom du fichier
+    // Use the actual filename
     Path filepath = Paths.get(imagesDirPath).resolve(img.getName()); 
     try {
         Files.deleteIfExists(filepath);
     } catch (IOException e) {
-        throw new RuntimeException("Impossible de supprimer le fichier " + img.getName(), e);
+        throw new RuntimeException("Unable to delete file " + img.getName(), e);
     }
     images.remove(img.getId());
 }
@@ -164,7 +164,7 @@ public List<Map<String, Object>> findSimilarImages(long targetImageId, String de
         default -> throw new IllegalArgumentException("Unknown descriptor: " + descriptorType);
     };
 
-    // <-> est l'opérateur pgvector pour la distance euclidienne
+    // <-> is the pgvector operator for Euclidean distance
     String sql = String.format("""
         SELECT img_id,
                (%s <-> (SELECT %s FROM descriptors WHERE img_id = ?)) AS score
@@ -312,7 +312,7 @@ private void loadImagesIntoMemory(Path imagesDir) {
 
             Image img = new Image(id, name, data);
             images.put(id, img);
-            return img; // a voir
+            return img; // to review
         }
     );
 }

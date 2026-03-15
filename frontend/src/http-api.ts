@@ -19,9 +19,16 @@ export interface SimilarImage {
   score: number;
 }
 
+export interface SearchParams {
+    name?: string;
+    format?: string;
+    width?: number;
+    height?: number;
+    keywords?: string;
+}
 
 /**
- * Récupère la liste de toutes les images du serveur
+ * Retrieves the list of all images from the server
  */
 export async function getAllImages(): Promise<Image[]> {
     try {
@@ -31,20 +38,20 @@ export async function getAllImages(): Promise<Image[]> {
         }
         return [];
     } catch (error) {
-        console.error('Erreur lors de la récupération des images:', error);
+        console.error('Error retrieving images:', error);
         throw error;
     }
 }
 
 /**
- * Récupère une image spécifique par son ID
+ * Retrieves a specific image by its ID
  */
 export function getImagePath(imageId: number): string {
     return `/images/${imageId}`;
 }
 
 /**
- * Uploader une nouvelle image
+ * Upload a new image
  */
 export async function uploadImage(file: File): Promise<number> {
     try {
@@ -60,24 +67,24 @@ export async function uploadImage(file: File): Promise<number> {
         if (response.status === 201) {
             return response.data;
         }
-        throw new Error('Erreur lors de l\'upload');
+        throw new Error('Error during upload');
     } catch (error) {
-        console.error('Erreur lors de l\'upload:', error);
+        console.error('Error during upload:', error);
         throw error;
     }
 }
 
 /**
- * Supprimer une image par son ID
+ * Delete an image by its ID
  */
 export async function deleteImage(imageId: number): Promise<void> {
     try {
         const response = await axios.delete(`/images/${imageId}`);
         if (response.status === 204) {
-            console.log('Image supprimée avec succès');
+            console.log('Image deleted successfully');
         }
     } catch (error) {
-        console.error('Erreur lors de la suppression:', error);
+        console.error('Error during deletion:', error);
         throw error;
     }
 }
@@ -88,9 +95,34 @@ export async function getMetaData(imageId: number): Promise<any> {
         const response = await axios.get(`/images/${imageId}/metadata`);
         return response.data;
     } catch (error) {
-        console.error("Erreur lors de la récupération des métadonnées :", error);
+        console.error("Error retrieving metadata:", error);
         throw error;
     } 
+
+   
+}
+
+ /**
+ * Searches for images by attributes
+ * Uses the SearchParams interface defined above
+ */
+export async function searchImageIds(params: SearchParams): Promise<number[]> {
+    try {
+        // We send the criteria to the backend via query params
+        const response = await axios.get('/images/search', { params });
+        
+        if (response.status === 200) {
+            return response.data; // Returns an array of IDs [1, 5, 12...]
+        }
+        return [];
+    } catch (error: any) {
+        // If the backend returns 404 (no results), we return an empty list
+        if (error.response && error.response.status === 404) {
+            return [];
+        }
+        console.error('Search error:', error);
+        throw error;
+    }
 }
 
 /**
@@ -116,20 +148,20 @@ export async function getSimilarImages(id: number, descriptor: string, number: n
     }
 }
 /**
- * Récupère la liste de tous les mots-clés du serveur
+ * Retrieves the list of all keywords from the server
  */
 export async function getAllKeywords(): Promise<string[]> {
     try {
         const response = await axios.get('/keywords');
         return response.data;
     } catch (error) {
-        console.error('Erreur lors de la récupération des mots-clés:', error);
+        console.error('Error retrieving keywords:', error);
         throw error;
     }
 }
 
 /**
- * Ajoute un mot-clé à une image
+ * Adds a keyword to an image
  */
 export async function addKeyword(imageId: number, tag: string): Promise<void> {
     try {
@@ -137,7 +169,7 @@ export async function addKeyword(imageId: number, tag: string): Promise<void> {
             params: { tag }
         });
     } catch (error) {
-        console.error('Erreur lors de l\'ajout du mot-clé:', error);
+        console.error('Error adding keyword:', error);
         throw error;
     }
 }

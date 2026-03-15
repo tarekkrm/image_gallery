@@ -100,7 +100,7 @@ public class ImageService{
 
 public List<Map<String, Object>> searchSimilarImages(long imageId, String descriptorType, int limit) {
     if (imageDao.retrieve(imageId).isEmpty()) {
-        throw new IllegalArgumentException("Image source introuvable : " + imageId);
+        throw new IllegalArgumentException("Source image not found: " + imageId);
     }
     return imageDao.findSimilarImages(imageId, descriptorType, limit);
 }

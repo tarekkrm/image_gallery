@@ -17,7 +17,7 @@
     <artifactId>backend</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>backend</name>
-    <description>Projet d'intégration Spring Boot + Vue.js</description>
+    <description>Spring Boot + Vue.js Integration Project</description>
 
     <properties>
         <java.version>21</java.version>

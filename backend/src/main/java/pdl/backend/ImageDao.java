@@ -1,7 +1,6 @@
 package pdl.backend;
 
 import java.io.IOException;
-import java.io.FileOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -9,24 +8,19 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import java.nio.file.Path;
 
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Repository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.http.MediaType;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
-import org.springframework.jdbc.core.RowMapper;
 
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 
-import boofcv.alg.fiducial.square.BaseDetectFiducialSquare;
 
 @Repository
 public class ImageDao implements Dao<Image>, InitializingBean {
@@ -64,10 +58,9 @@ public class ImageDao implements Dao<Image>, InitializingBean {
 }
 
   @Override
-  public long create(final Image img) {
+  public long create(final Image img,float[] hist1D,float[] hist2D,float[] hist3D) {
     // 1) INSERT sans id (PostgreSQL le génère)
     KeyHolder keyHolder = new GeneratedKeyHolder();
-    //TODO request on try block 
     jdbcTemplate.update(connection -> {
       PreparedStatement ps = connection.prepareStatement(
               "INSERT INTO images (name, type,width,height) VALUES (?, ?, ?, ?)",
@@ -79,9 +72,9 @@ public class ImageDao implements Dao<Image>, InitializingBean {
       ps.setInt(4,img.getHeight());
       return ps;
     }, keyHolder);
-    float[] rgb = img.getHist3D();
-    float[] hsv = img.getHist2D();
-    float[] grad = img.getHist1D();
+    float[] rgb = hist3D; // 256 dimensions
+    float[] hsv = hist2D; // 96 dimensions
+    float[] grad = hist1D; //512 dimensions
 
     // 2) récupérer l'id généré (extraire spécifiquement la clé "id")
     Long id = ((Number) keyHolder.getKeys().get("id")).longValue();
@@ -245,13 +238,6 @@ public List<Long> search(String name, String format, Integer width, Integer heig
 }
 
 private void initializeDatabaseSchema() {
-    jdbcTemplate.execute("CREATE EXTENSION IF NOT EXISTS vector;");
-    jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS descriptors (" +
-            "img_id BIGINT PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE, " +
-            "rgb_hist vector(512), " +
-            "hsv_hist vector(96), " +
-            "gradient_hist vector(256));");
-
     // 1) Create table if absent
     jdbcTemplate.execute(
             "CREATE TABLE IF NOT EXISTS images (" +
@@ -261,6 +247,15 @@ private void initializeDatabaseSchema() {
             "width INT,"+
             "height INT)"
     );
+
+    jdbcTemplate.execute("CREATE EXTENSION IF NOT EXISTS vector;");
+    jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS descriptors (" +
+            "img_id BIGINT PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE, " +
+            "rgb_hist vector(512), " +
+            "hsv_hist vector(96), " +
+            "gradient_hist vector(256));");
+
+    
     
     // Create keywords table
     jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS image_keywords (" +
@@ -268,7 +263,7 @@ private void initializeDatabaseSchema() {
             "keyword varchar(255), " +
             "PRIMARY KEY (image_id, keyword))");
 
-    // Reset sequence - works on both H2 and PostgreSQL
+    // Reset sequence 
     Integer rowCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM images", Integer.class);
     if (rowCount != null && rowCount == 0) {
         
@@ -277,7 +272,7 @@ private void initializeDatabaseSchema() {
 }
 
 private void validateImageDirectory(Path imagesDir) {
-    // 2) Raise explicit error if folder doesn't exist (Besoin 1)
+    // 2) Raise explicit error if folder doesn't exist (need 1)
     if (!Files.exists(imagesDir)) {
         throw new IllegalStateException(
             "The 'images' directory does not exist at: " + imagesDir.toAbsolutePath() +
@@ -310,7 +305,7 @@ private void loadImagesIntoMemory(Path imagesDir) {
 
             byte[] data;
             try {
-                data = Files.readAllBytes(filePath);
+                data = Files.readAllBytes(filePath); 
             } catch (IOException e) {
                 return null;
             }
@@ -322,16 +317,5 @@ private void loadImagesIntoMemory(Path imagesDir) {
     );
 }
 
-private boolean isSupportedImage(final String filename) {
-  String lower = filename.toLowerCase();
-  return lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png");
-}
-
-private String getMimeType(final String filename) {
-  if (filename.toLowerCase().endsWith(".png")) {
-    return MediaType.IMAGE_PNG_VALUE;
-  }
-  return MediaType.IMAGE_JPEG_VALUE;
-}
 
 }

@@ -86,23 +86,17 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     // 2) récupérer l'id généré (extraire spécifiquement la clé "id")
     Long id = ((Number) keyHolder.getKeys().get("id")).longValue();
 
-    try {
-        String dbName = jdbcTemplate.getDataSource().getConnection().getMetaData().getDatabaseProductName().toLowerCase();
-        if (dbName.contains("postgresql") && rgb != null) {
-            jdbcTemplate.update(
-                "INSERT INTO descriptors (img_id, rgb_hist, hsv_hist, gradient_hist) VALUES (?, ?::vector, ?::vector, ?::vector)",
-                id, 
-                formatVector(rgb), 
-                formatVector(hsv), 
-                formatVector(grad)
-            );
-        }
-    } catch (Exception e) {
-        System.err.println("Error saving descriptors for image " + id + ": " + e.getMessage());
-    }
     
+    jdbcTemplate.update(
+        "INSERT INTO descriptors (img_id, rgb_hist, hsv_hist, gradient_hist) VALUES (?, ?::vector, ?::vector, ?::vector)",
+        id, 
+        formatVector(rgb), 
+        formatVector(hsv), 
+        formatVector(grad)
+       );
+
     img.setId(id);
-images.put(id, img);
+    images.put(id, img);
 
     return id;
 
@@ -200,9 +194,9 @@ public List<Map<String, Object>> findSimilarImages(long targetImageId, String de
 
 @Override
 public void afterPropertiesSet() throws Exception {
-    String dbName = jdbcTemplate.getDataSource().getConnection().getMetaData().getDatabaseProductName();
     
-    initializeDatabaseSchema(dbName);
+    
+    initializeDatabaseSchema();
 
     images.clear();
     Path imagesDir = Paths.get(imagesDirPath);
@@ -250,15 +244,13 @@ public List<Long> search(String name, String format, Integer width, Integer heig
     return jdbcTemplate.queryForList(sql.toString(), Long.class, params.toArray());
 }
 
-private void initializeDatabaseSchema(String dbName) {
-    if (dbName.toLowerCase().contains("postgresql")) {
-        jdbcTemplate.execute("CREATE EXTENSION IF NOT EXISTS vector;");
-        jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS descriptors (" +
-                "img_id BIGINT PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE, " +
-                "rgb_hist vector(512), " +
-                "hsv_hist vector(96), " +
-                "gradient_hist vector(256));");
-    }
+private void initializeDatabaseSchema() {
+    jdbcTemplate.execute("CREATE EXTENSION IF NOT EXISTS vector;");
+    jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS descriptors (" +
+            "img_id BIGINT PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE, " +
+            "rgb_hist vector(512), " +
+            "hsv_hist vector(96), " +
+            "gradient_hist vector(256));");
 
     // 1) Create table if absent
     jdbcTemplate.execute(
@@ -279,12 +271,8 @@ private void initializeDatabaseSchema(String dbName) {
     // Reset sequence - works on both H2 and PostgreSQL
     Integer rowCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM images", Integer.class);
     if (rowCount != null && rowCount == 0) {
-        if (dbName.toLowerCase().contains("postgresql")) {
+        
             jdbcTemplate.execute("ALTER SEQUENCE images_id_seq RESTART WITH 1");
-        } else {
-            // H2 or other
-            jdbcTemplate.execute("ALTER TABLE images ALTER COLUMN id RESTART WITH 1");
-        }
     }
 }
 

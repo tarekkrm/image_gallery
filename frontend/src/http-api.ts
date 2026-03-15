@@ -173,3 +173,17 @@ export async function addKeyword(imageId: number, tag: string): Promise<void> {
         throw error;
     }
 }
+
+/**
+ * Removes a keyword from an image
+ */
+export async function deleteKeyword(imageId: number, tag: string): Promise<void> {
+    try {
+        await axios.delete(`/images/${imageId}/keywords`, {
+            params: { tag }
+        });
+    } catch (error) {
+        console.error('Error deleting keyword:', error);
+        throw error;
+    }
+}

@@ -46,8 +46,7 @@ const goTo = (index: number) => {
           <img :src="getImagePath(image.id)" :alt="image.name" />
           <div class="carousel-caption">
             <h3>{{ image.name }}</h3>
-            <p>{{ image.width }} x {{ image.height }}</p>
-            <button class="btn-delete-mini" @click.stop="emit('delete', image.id)">
+            <button class="btn-action btn-delete-mini" @click.stop="emit('delete', image.id)">
               Delete
             </button>
             <button class="btn-action btn-download" @click.stop="emit('download', image)">

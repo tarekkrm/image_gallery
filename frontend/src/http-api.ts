@@ -8,6 +8,17 @@ export interface Image {
     height : number;
     keywords: string[];
 }
+export interface ImageMetadata{
+    name: string;
+    type: string;
+    keywords: string[];
+    size: string; 
+}
+export interface SimilarImage {
+  id: number;
+  score: number;
+}
+
 
 /**
  * Récupère la liste de toutes les images du serveur
@@ -71,6 +82,39 @@ export async function deleteImage(imageId: number): Promise<void> {
     }
 }
 
+export async function getMetaData(imageId: number): Promise<any> {
+    try {
+        
+        const response = await axios.get(`/images/${imageId}/metadata`);
+        return response.data;
+    } catch (error) {
+        console.error("Erreur lors de la récupération des métadonnées :", error);
+        throw error;
+    } 
+}
+
+/**
+ * Fetches a list of similar images based on a specific descriptor and limit.
+ * @param id The target image ID to compare others against
+ * @param descriptor The algorithm to use (rgb, hsv, or gradient)
+ * @param limit The maximum number of results to return
+ */
+export async function getSimilarImages(id: number, descriptor: string, number: number): Promise<any> {
+    try {
+        const response = await axios.get(`/images/${id}/similar`, {
+            params: {
+                number: number,
+                descriptor: descriptor
+                
+            }
+        });
+        
+        // This returns the List<Map<String, Object>> from your Java backend
+        return response.data; 
+    } catch (error) {
+        console.error(`Error fetching similar images for ID ${id}:`, error);
+    }
+}
 /**
  * Récupère la liste de tous les mots-clés du serveur
  */

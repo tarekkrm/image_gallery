@@ -29,7 +29,7 @@ const prev = () => {
   currentIndex.value = (currentIndex.value - 1 + props.images.length) % props.images.length;
 };
 
-// Aller à une image spécifique via les points (dots)
+// Go to a specific image via the dots
 const goTo = (index: number) => {
   currentIndex.value = index;
 };
@@ -84,18 +84,18 @@ const goTo = (index: number) => {
 }
 
 .carousel-viewport {
-  overflow: hidden; /* Cache les images qui ne sont pas actives */
+  overflow: hidden; /* Hides inactive images */
   width: 100%;
 }
 
 .carousel-track {
   display: flex;
-  transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1); /* Animation fluide */
+  transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1); /* Smooth animation */
   will-change: transform;
 }
 
 .carousel-slide {
-  min-width: 100%; /* Chaque image prend 100% de la largeur du viewport */
+  min-width: 100%; /* Each image takes 100% of the viewport width */
   position: relative;
   aspect-ratio: 16 / 9;
 }
@@ -103,7 +103,7 @@ const goTo = (index: number) => {
 .carousel-slide img {
   width: 100%;
   height: 100%;
-  object-fit: cover; /* Remplit l'espace sans déformer */
+  object-fit: cover; /* Fills the space without distorting */
 }
 
 .carousel-caption {
@@ -117,7 +117,7 @@ const goTo = (index: number) => {
   text-align: left;
 }
 
-/* Boutons de navigation */
+/* Navigation buttons */
 .nav-btn {
   position: absolute;
   top: 50%;

@@ -8,6 +8,7 @@ import {
   getSimilarImages, 
   getAllKeywords, 
   addKeyword,
+  searchImageIds,
   type Image, 
   type ImageMetadata 
 } from '../http-api';
@@ -41,8 +42,20 @@ const keywordError = ref('');
 const keywordSuccess = ref('');
 const showSuggestions = ref(false);
 
+
+// SEARCH STATE
+const allImages = ref<Image[]>([]); // To keep a full local copy
+const isSearching = ref(false);
+const searchCriteria = ref({
+  name: '',
+  format: '',
+  width: null as number | null,
+  height: null as number | null,
+});
+const searchKeywordsInput = ref('');
+
 // --- COMPUTED ---
-// Filtre la liste globale des mots-clés pour l'autocomplétion
+// Filters the global list of keywords for autocomplete
 const filteredKeywords = computed(() => {
   if (!newKeyword.value.trim()) return allKeywords.value;
   return allKeywords.value.filter(kw =>
@@ -56,7 +69,9 @@ const loadImages = async () => {
   isLoading.value = true;
   errorMessage.value = '';
   try {
-    images.value = await getAllImages();
+    const fetchedImages = await getAllImages();
+    allImages.value = fetchedImages;
+    images.value = [...fetchedImages]; // Initializes the view with all images
   } catch (error) {
     errorMessage.value = 'Failed to load images from server';
   } finally {
@@ -92,6 +107,38 @@ const loadSimilarImages = async (id: number) => {
   }
 };
 
+// SEARCH FUNCTIONS
+const executeSearch = async () => {
+  if (!searchCriteria.value.name && !searchCriteria.value.format && 
+      !searchCriteria.value.width && !searchCriteria.value.height && !searchKeywordsInput.value) {
+    resetSearch();
+    return;
+  }
+
+  isSearching.value = true;
+  errorMessage.value = '';
+  
+  try {
+    const kws = searchKeywordsInput.value.split(',').map(k => k.trim()).filter(k => k);
+    
+    const matchingIds = await searchImageIds({
+      name: searchCriteria.value.name || undefined,
+      format: searchCriteria.value.format || undefined,
+      width: searchCriteria.value.width ?? undefined,   // ← null → undefined
+      height: searchCriteria.value.height ?? undefined, // ← null → undefined
+      keywords: kws.length > 0 ? kws.join(',') : undefined
+    });
+
+    images.value = allImages.value.filter(img => matchingIds.includes(img.id));
+  } catch (error: any) {
+    images.value = [];
+  } finally {
+    isSearching.value = false;
+  }
+};
+
+
+
 // --- ACTIONS ---
 
 const openImage = (image: Image) => {
@@ -111,12 +158,12 @@ const submitAddKeyword = async () => {
   try {
     await addKeyword(selectedImage.value.id, newKeyword.value.trim());
     
-    // Mise à jour locale immédiate pour l'UI
+    // Immediate local update for the UI
     if (metaData.value && !metaData.value.keywords.includes(newKeyword.value.trim())) {
       metaData.value.keywords.push(newKeyword.value.trim());
     }
     
-    // Ajout à la liste globale si nouveau
+    // Add to global list if new
     if (!allKeywords.value.includes(newKeyword.value.trim())) {
       allKeywords.value.push(newKeyword.value.trim());
     }
@@ -157,6 +204,12 @@ const downloadImage = async (image: Image) => {
   link.click();
 };
 
+const resetSearch = () => {
+  searchCriteria.value = { name: '', format: '', width: null, height: null };
+  searchKeywordsInput.value = '';
+  images.value = [...allImages.value]; // Restores the initial list
+};
+
 // --- WATCHERS ---
 watch(() => selectedImage.value?.id, (newId) => {
   if (newId) {
@@ -178,6 +231,29 @@ onMounted(() => {
 <template>
   <div class="gallery-container">
     <h2>Interactive Media Library</h2>
+    <div class="search-panel" v-show="!selectedImage">
+      <div class="search-inputs">
+        <input v-model="searchCriteria.name" type="text" placeholder="Image Name" @keyup.enter="executeSearch" />
+        
+        <select v-model="searchCriteria.format">
+          <option value="">All Formats</option>
+          <option value="image/jpeg">JPEG / JPG</option>
+          <option value="image/png">PNG</option>
+        </select>
+        
+        <input v-model="searchCriteria.width" type="number" placeholder="Width (px)" @keyup.enter="executeSearch" />
+        <input v-model="searchCriteria.height" type="number" placeholder="Height (px)" @keyup.enter="executeSearch" />
+        
+        <input v-model="searchKeywordsInput" type="text" placeholder="Keywords (comma separated)" @keyup.enter="executeSearch" />
+      </div>
+      
+      <div class="search-actions">
+        <button class="btn-search" @click="executeSearch" :disabled="isSearching">
+          {{ isSearching ? 'Searching...' : '🔍 Filter' }}
+        </button>
+        <button class="btn-reset" @click="resetSearch" :disabled="isSearching">✖ Clear</button>
+      </div>
+    </div>
 
     <div v-if="isLoading" class="status-box">
       <p>Loading collection...</p>
@@ -317,6 +393,72 @@ onMounted(() => {
 .download-btn { width: 100%; margin-top: 15px; padding: 14px; background: #10b981; color: white; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; }
 .status-box { text-align: center; padding: 60px; background: #f8fafc; border-radius: 12px; }
 .kw-success { color: #10b981; font-size: 12px; margin-top: 5px; }
+.search-panel {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 25px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+}
+
+.search-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 15px;
+  margin-bottom: 15px;
+}
+
+.search-inputs input,
+.search-inputs select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e0;
+  border-radius: 8px;
+  font-size: 14px;
+  background-color: #f8fafc;
+  transition: border-color 0.2s;
+}
+
+.search-inputs input:focus,
+.search-inputs select:focus {
+  outline: none;
+  border-color: #6366f1;
+  background-color: white;
+}
+
+.search-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+.btn-search {
+  background: #6366f1;
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: background 0.2s;
+}
+
+.btn-search:hover:not(:disabled) { background: #4f46e5; }
+.btn-search:disabled { background: #9ca3af; cursor: not-allowed; }
+
+.btn-reset {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+  padding: 10px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+
+.btn-reset:hover:not(:disabled) { background: #e2e8f0; color: #1e293b; }
 
 @media (max-width: 1024px) { .main-detail-content { flex-direction: column; } }
 </style>

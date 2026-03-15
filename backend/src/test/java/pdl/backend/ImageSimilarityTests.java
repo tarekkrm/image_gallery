@@ -154,11 +154,11 @@ public class ImageSimilarityTests {
         List<Map<String, Object>> similar = imageService.searchSimilarImages(idA, "rgb", 10);
 
         assertThat(similar).hasSize(2);
-        // On vérifie les IDs dans la Map
-        assertThat(similar.get(0).get("id")).isEqualTo(idB); // Le plus proche en premier
-        assertThat(similar.get(1).get("id")).isEqualTo(idC); // Le plus éloigné en second
+        // We verify the IDs in the Map
+        assertThat(similar.get(0).get("id")).isEqualTo(idB); // The closest one first
+        assertThat(similar.get(1).get("id")).isEqualTo(idC); // The farthest one second
         
-        // On vérifie que le score est bien présent
+        // We verify that the score is present
         assertThat(similar.get(0)).containsKey("score");
     }
 
@@ -169,7 +169,7 @@ public class ImageSimilarityTests {
 
         List<Map<String, Object>> similar = imageService.searchSimilarImages(idA, "rgb", 10);
 
-        // L'image source ne doit pas apparaître dans les résultats
+        // The source image should not appear in the results
         assertThat(similar).extracting(map -> map.get("id")).doesNotContain(idA);
     }
 

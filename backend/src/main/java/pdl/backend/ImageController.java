@@ -66,7 +66,7 @@ public class ImageController {
       
       return ResponseEntity.badRequest().body("Empty file");
     }
-    // TODO -> gérer le cas PNG et vérifier le contenu avant déférancement
+    // TODO -> Handle PNG case and verify content before dereferencing
     
     if (MediaType.IMAGE_JPEG_VALUE.equals(file.getContentType())){
 
@@ -161,7 +161,7 @@ public ResponseEntity<?> searchImages(
   @ResponseBody
   public ArrayNode getImageList() {
     List<Image> Liste_img = imageDao.retrieveAll();
-    ArrayNode nodes = mapper.createArrayNode();// le tableau contenant les metadonnées des photos en json
+    ArrayNode nodes = mapper.createArrayNode();// the array containing photo metadata in JSON
     Liste_img.forEach(img ->{
       ObjectNode element = mapper.createObjectNode();
       element.put("id",img.getId());
@@ -182,19 +182,19 @@ public ResponseEntity<?> getSimilarImages(
         @RequestParam(value = "number", defaultValue = "10") int number,
         @RequestParam("descriptor") String descriptor) {
 
-    // 1. Vérifier si l'image existe (Erreur 404)
+    // 1. Check if image exists (Error 404)
     if (imageDao.retrieve(id).isEmpty()) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
     }
 
-    // 2. Vérifier si le descripteur est valide (Erreur 400)
+    // 2. Check if descriptor is valid (Error 400)
     List<String> validDescriptors = List.of("rgb", "hsv", "gradient");
     if (!validDescriptors.contains(descriptor.toLowerCase())) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-            .body(Map.of("error", "Descripteur invalide. Valeurs acceptées : rgb, hsv, gradient."));
+            .body(Map.of("error", "Invalid descriptor. Accepted values: rgb, hsv, gradient."));
     }
 
-    // 3. Récupérer et renvoyer la liste
+    // 3. Retrieve and return the list
     List<Map<String, Object>> similar = imageService.searchSimilarImages(id, descriptor, number);
     return ResponseEntity.ok(similar);
 }
@@ -205,7 +205,7 @@ public ResponseEntity<?> getSimilarImages(
   @ResponseBody
   public ResponseEntity<?> searchImagesByBody(@RequestBody ImageSearchRequest request) {
       
-      // Avec un record, on accède aux variables comme ça : request.name() (sans le "get")
+      // With a record, we access variables like this: request.name() (without the "get")
       List<Long> results = imageDao.search(
           request.name(), 
           request.format(), 

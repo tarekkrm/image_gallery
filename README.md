@@ -6,19 +6,18 @@ A client-server application for image management and similarity search, built wi
 
 ## Tested Environments
 
-### Operating Systems (Besoin 25)
+### Operating Systems 
 | OS | Details |
 |----|---------|
 | Windows 10/11 | via WSL2 (Ubuntu) |
-| Debian | ??Bookworm?? |
-| Kali Linux | ??Rolling?? |
+| Debian | Bookworm |
+| Kali Linux | Rolling |
 
-### Browsers (Besoin 26)
-| Browser | Tester |
-|---------|--------|
-| Brave (Chromium-based) | Rani & Tarek |
-| Firefox | Sahel |
-| Opera | Sahel |
+### Browsers 
+| Browser | Version | Tester |
+|---------|---------|--------|
+| Brave | v1.88.132 | Rani & Tarek |
+| Firefox | 140.7.0esr | Sahel |
 
 ---
 
@@ -104,6 +103,20 @@ Tests use PostgreSQL (same tunnel required). The test suite includes:
 - `ImageInitializationTests` — server startup and image loading
 - `ImageSimilarityTests` — pgvector similarity search
 - `DescriptorServiceTests` — histogram computation
+
+---
+
+## Code Formatting
+
+### Backend (Java)
+```bash
+mvn fmt:format -pl backend
+```
+
+### Frontend (TypeScript/Vue)
+```bash
+cd frontend && npx prettier --write "src/**/*.{ts,vue}"
+```
 
 ---
 

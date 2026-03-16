@@ -138,7 +138,7 @@ Exposes all REST endpoints, handles request validation, and maps business logic 
 
 | Method | Endpoint | Description | Success | Error |
 |--------|----------|-------------|---------|-------|
-| GET | `/keywords` | List all keywords | 200 | |
+| GET | `/images/keywords` | List all keywords | 200 | |
 | PUT | `/images/{id}/keywords?tag=TAG` | Add a keyword | 204 | 400, 404 |
 | DELETE | `/images/{id}/keywords?tag=TAG` | Remove a keyword | 204 | 400, 404 |
 

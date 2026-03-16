@@ -195,7 +195,7 @@ public class ImageControllerTests {
   @Test
   public void getKeywordsShouldReturnKeywords() throws Exception {
     when(imageDAO.retrieveAllKeywords()).thenReturn(new ArrayList<>());
-    this.mockMvc.perform(get("/keywords")).andExpect(status().isOk());
+    this.mockMvc.perform(get("/images/keywords")).andExpect(status().isOk());
     verify(imageDAO).retrieveAllKeywords();
   }
 

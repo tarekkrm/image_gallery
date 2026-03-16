@@ -152,7 +152,7 @@ export async function getSimilarImages(
  */
 export async function getAllKeywords(): Promise<string[]> {
   try {
-    const response = await axios.get("/keywords");
+    const response = await axios.get("/images/keywords");
     return response.data;
   } catch (error) {
     console.error("Error retrieving keywords:", error);

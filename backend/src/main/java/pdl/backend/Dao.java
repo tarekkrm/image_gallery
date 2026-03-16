@@ -11,7 +11,8 @@ public interface Dao<T> {
       float[] hist2D,
       float[]
           hist3D); // create must return the id cause id is manage by the DB and DAO is the only one
-                   // service who interact with DB
+
+  // service who interact with DB
 
   Optional<T> retrieve(final long id);
 

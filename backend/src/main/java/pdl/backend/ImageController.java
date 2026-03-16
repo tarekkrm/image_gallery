@@ -1,12 +1,10 @@
 package pdl.backend;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -22,6 +20,10 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 @RestController
 public class ImageController {
@@ -45,7 +47,7 @@ public class ImageController {
     return imageDao
         .retrieve(id)
         .map(img -> ResponseEntity.ok(img.getData()))
-        .orElse(ResponseEntity.notFound().build());
+        .orElse(ResponseEntity.notFound().build());//if optional is not empty return img else return notfound
   }
 
   @RequestMapping(value = "/images/{id}", method = RequestMethod.DELETE)
@@ -66,7 +68,6 @@ public class ImageController {
 
       return ResponseEntity.badRequest().body("Empty file");
     }
-    // TODO -> Handle PNG case and verify content before dereferencing
 
     if (MediaType.IMAGE_JPEG_VALUE.equals(file.getContentType())) {
 
@@ -129,7 +130,7 @@ public class ImageController {
     return ResponseEntity.ok(imageService.getImageMetadata(img));
   }
 
-  @RequestMapping(value = "/keywords", method = RequestMethod.GET)
+  @RequestMapping(value = "/images/keywords", method = RequestMethod.GET)
   public ResponseEntity<?> getKeywords() {
     List<String> keywords = imageDao.retrieveAllKeywords();
     return ResponseEntity.ok(keywords);

@@ -1,9 +1,5 @@
 package pdl.backend;
 
-import boofcv.io.image.ConvertBufferedImage;
-import boofcv.struct.image.GrayF32;
-import boofcv.struct.image.GrayU8;
-import boofcv.struct.image.Planar;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.FileOutputStream;
@@ -11,11 +7,18 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
 import javax.imageio.ImageIO;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
 import org.springframework.stereotype.Service;
+
+import boofcv.io.image.ConvertBufferedImage;
+import boofcv.struct.image.GrayF32;
+import boofcv.struct.image.GrayU8;
+import boofcv.struct.image.Planar;
 
 @Service
 public class ImageService {
@@ -86,7 +89,7 @@ public class ImageService {
     response.put("type", img.getType());
     response.put("keywords", imageDao.getKeywords(img.getId()));
     response.put("size", img.getWidth() + "x" + img.getHeight());
-    return response;
+    return response; //return a map convert to JSON with Jackson library
   }
 
   public List<Map<String, Object>> searchSimilarImages(

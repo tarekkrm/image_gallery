@@ -1,10 +1,12 @@
 package pdl.backend;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -21,206 +23,211 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-
 @RestController
 public class ImageController {
 
-  @Autowired
-  private ObjectMapper mapper;
+  @Autowired private ObjectMapper mapper;
 
   private final ImageDao imageDao;
 
   private final ImageService imageService;
 
-  public ImageController(ImageDao imageDao , ImageService imageService) {
+  public ImageController(ImageDao imageDao, ImageService imageService) {
     this.imageDao = imageDao;
     this.imageService = imageService;
   }
 
-  @RequestMapping(value = "/images/{id}", method = RequestMethod.GET, produces = MediaType.IMAGE_JPEG_VALUE)
+  @RequestMapping(
+      value = "/images/{id}",
+      method = RequestMethod.GET,
+      produces = MediaType.IMAGE_JPEG_VALUE)
   public ResponseEntity<?> getImage(@PathVariable long id) {
-    return imageDao.retrieve(id)
-            .map(img -> ResponseEntity.ok(img.getData()))
-            .orElse(ResponseEntity.notFound().build());
+    return imageDao
+        .retrieve(id)
+        .map(img -> ResponseEntity.ok(img.getData()))
+        .orElse(ResponseEntity.notFound().build());
   }
 
   @RequestMapping(value = "/images/{id}", method = RequestMethod.DELETE)
   public ResponseEntity<?> deleteImage(@PathVariable long id) {
     Optional<Image> img = imageDao.retrieve(id);
-    if (img.isEmpty()){
+    if (img.isEmpty()) {
       return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-    }
-    else {
+    } else {
       imageDao.delete(img.get());
       return ResponseEntity.noContent().build();
     }
   }
 
   @RequestMapping(value = "/images", method = RequestMethod.POST)
-  public ResponseEntity<?> addImage(@RequestParam MultipartFile file,
-                                    RedirectAttributes redirectAttributes) throws IOException {
-    if (file.isEmpty() ){
-      
+  public ResponseEntity<?> addImage(
+      @RequestParam MultipartFile file, RedirectAttributes redirectAttributes) throws IOException {
+    if (file.isEmpty()) {
+
       return ResponseEntity.badRequest().body("Empty file");
     }
     // TODO -> Handle PNG case and verify content before dereferencing
-    
-    if (MediaType.IMAGE_JPEG_VALUE.equals(file.getContentType())){
+
+    if (MediaType.IMAGE_JPEG_VALUE.equals(file.getContentType())) {
 
       try {
-      imageService.createAndIndex(file.getOriginalFilename(),file.getBytes());
-      return ResponseEntity.status(HttpStatus.CREATED).build();
+        imageService.createAndIndex(file.getOriginalFilename(), file.getBytes());
+        return ResponseEntity.status(HttpStatus.CREATED).build();
 
-      } catch(Exception e ){
-        
+      } catch (Exception e) {
+
         return ResponseEntity.badRequest().build();
       }
 
-    }
-    else{
+    } else {
       return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).build();
     }
-
-
   }
 
   @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.PUT)
-  public ResponseEntity<?> addKeyword(@PathVariable long id,
-                                        @RequestParam String tag) {
-      if (imageDao.retrieve(id).isEmpty()) {
-          return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-      }
-      // Reject blank or whitespace-only tags
-      if (tag == null || tag.trim().isEmpty()) {
-          return ResponseEntity.badRequest().body("Keyword cannot be empty");
-      }
-      try {
-          imageDao.addKeyword(id, tag.trim());
-          return ResponseEntity.noContent().build();
-      } catch (Exception e) {
-          return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
-      }
-}
+  public ResponseEntity<?> addKeyword(@PathVariable long id, @RequestParam String tag) {
+    if (imageDao.retrieve(id).isEmpty()) {
+      return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+    }
+    // Reject blank or whitespace-only tags
+    if (tag == null || tag.trim().isEmpty()) {
+      return ResponseEntity.badRequest().body("Keyword cannot be empty");
+    }
+    try {
+      imageDao.addKeyword(id, tag.trim());
+      return ResponseEntity.noContent().build();
+    } catch (Exception e) {
+      return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+    }
+  }
+
   @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.DELETE)
-  public ResponseEntity<?> deleteKeyword(@PathVariable long id,
-                                        @RequestParam String tag) {
-      if (imageDao.retrieve(id).isEmpty()) {
-          return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-      }
-      // Reject blank or whitespace-only tags
-      if (tag == null || tag.trim().isEmpty()) {
-          return ResponseEntity.badRequest().body("Keyword cannot be empty");
-      }
-      try {
-          imageDao.deleteKeyword(id, tag.trim());
-          return ResponseEntity.noContent().build(); // 204 as per Besoin 13
-      } catch (IllegalArgumentException e) {
-          // Keyword does not exist on this image
-          return ResponseEntity.badRequest().body(e.getMessage());
-      }
-}
+  public ResponseEntity<?> deleteKeyword(@PathVariable long id, @RequestParam String tag) {
+    if (imageDao.retrieve(id).isEmpty()) {
+      return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+    }
+    // Reject blank or whitespace-only tags
+    if (tag == null || tag.trim().isEmpty()) {
+      return ResponseEntity.badRequest().body("Keyword cannot be empty");
+    }
+    try {
+      imageDao.deleteKeyword(id, tag.trim());
+      return ResponseEntity.noContent().build(); // 204 as per Besoin 13
+    } catch (IllegalArgumentException e) {
+      // Keyword does not exist on this image
+      return ResponseEntity.badRequest().body(e.getMessage());
+    }
+  }
+
   @RequestMapping(value = "/images/{id}/metadata", method = RequestMethod.GET)
-  public ResponseEntity<?>getMetadata(@PathVariable long id){
-    Image img = imageDao.retrieve(id)
-    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Img not found"));
-     
+  public ResponseEntity<?> getMetadata(@PathVariable long id) {
+    Image img =
+        imageDao
+            .retrieve(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Img not found"));
+
     return ResponseEntity.ok(imageService.getImageMetadata(img));
   }
 
   @RequestMapping(value = "/keywords", method = RequestMethod.GET)
-  public ResponseEntity<?>getKeywords(){
+  public ResponseEntity<?> getKeywords() {
     List<String> keywords = imageDao.retrieveAllKeywords();
     return ResponseEntity.ok(keywords);
-  
   }
-  
-@RequestMapping(value = "/images/search", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
-@ResponseBody
-public ResponseEntity<?> searchImages(
-    @RequestParam(required = false) String name,
-    @RequestParam(required = false) String format,
-    @RequestParam(required = false) Integer width,
-    @RequestParam(required = false) Integer height,
-    @RequestParam(required = false) List<String> keywords) {
+
+  @RequestMapping(
+      value = "/images/search",
+      method = RequestMethod.GET,
+      produces = "application/json; charset=UTF-8")
+  @ResponseBody
+  public ResponseEntity<?> searchImages(
+      @RequestParam(required = false) String name,
+      @RequestParam(required = false) String format,
+      @RequestParam(required = false) Integer width,
+      @RequestParam(required = false) Integer height,
+      @RequestParam(required = false) List<String> keywords) {
 
     List<Long> results = imageDao.search(name, format, width, height, keywords);
-    
+
     if (results.isEmpty()) {
-        return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+      return new ResponseEntity<>(HttpStatus.NOT_FOUND);
     }
 
     ArrayNode nodes = mapper.createArrayNode();
     results.forEach(nodes::add);
     return ResponseEntity.ok(nodes);
-}
+  }
 
-  @RequestMapping(value = "/images", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
+  @RequestMapping(
+      value = "/images",
+      method = RequestMethod.GET,
+      produces = "application/json; charset=UTF-8")
   @ResponseBody
   public ArrayNode getImageList() {
     List<Image> Liste_img = imageDao.retrieveAll();
-    ArrayNode nodes = mapper.createArrayNode();// the array containing photo metadata in JSON
-    Liste_img.forEach(img ->{
-      ObjectNode element = mapper.createObjectNode();
-      element.put("id",img.getId());
-      element.put("name",img.getName());
+    ArrayNode nodes = mapper.createArrayNode(); // the array containing photo metadata in JSON
+    Liste_img.forEach(
+        img -> {
+          ObjectNode element = mapper.createObjectNode();
+          element.put("id", img.getId());
+          element.put("name", img.getName());
 
-      ArrayNode keywords = mapper.createArrayNode();
-      imageDao.getKeywords(img.getId()).forEach(keywords::add);
-      element.set("keywords", keywords);
-      nodes.add(element);
-    });
+          ArrayNode keywords = mapper.createArrayNode();
+          imageDao.getKeywords(img.getId()).forEach(keywords::add);
+          element.set("keywords", keywords);
+          nodes.add(element);
+        });
     return nodes;
   }
 
-
   @GetMapping(value = "/images/{id}/similar", produces = MediaType.APPLICATION_JSON_VALUE)
-public ResponseEntity<?> getSimilarImages(
-        @PathVariable("id") long id,
-        @RequestParam(value = "number", defaultValue = "10") int number,
-        @RequestParam("descriptor") String descriptor) {
+  public ResponseEntity<?> getSimilarImages(
+      @PathVariable("id") long id,
+      @RequestParam(value = "number", defaultValue = "10") int number,
+      @RequestParam("descriptor") String descriptor) {
 
     // 1. Check if image exists (Error 404)
     if (imageDao.retrieve(id).isEmpty()) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+      return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
     }
 
     // 2. Check if descriptor is valid (Error 400)
     List<String> validDescriptors = List.of("rgb", "hsv", "gradient");
     if (!validDescriptors.contains(descriptor.toLowerCase())) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-            .body(Map.of("error", "Invalid descriptor. Accepted values: rgb, hsv, gradient."));
+      return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+          .body(Map.of("error", "Invalid descriptor. Accepted values: rgb, hsv, gradient."));
     }
 
     // 3. Retrieve and return the list
     List<Map<String, Object>> similar = imageService.searchSimilarImages(id, descriptor, number);
     return ResponseEntity.ok(similar);
-}
-
-  public record ImageSearchRequest(String name, String format, Integer width, Integer height, List<String> keywords) {}
-
-  @GetMapping(value = "/images/search", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-  @ResponseBody
-  public ResponseEntity<?> searchImagesByBody(@RequestBody ImageSearchRequest request) {
-      
-      // With a record, we access variables like this: request.name() (without the "get")
-      List<Long> results = imageDao.search(
-          request.name(), 
-          request.format(), 
-          request.width(), 
-          request.height(), 
-          request.keywords()
-      );
-      
-      if (results.isEmpty()) {
-          return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-      }
-
-      ArrayNode nodes = mapper.createArrayNode();
-      results.forEach(nodes::add);
-      return ResponseEntity.ok(nodes);
   }
 
+  public record ImageSearchRequest(
+      String name, String format, Integer width, Integer height, List<String> keywords) {}
+
+  @GetMapping(
+      value = "/images/search",
+      consumes = MediaType.APPLICATION_JSON_VALUE,
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  @ResponseBody
+  public ResponseEntity<?> searchImagesByBody(@RequestBody ImageSearchRequest request) {
+
+    // With a record, we access variables like this: request.name() (without the "get")
+    List<Long> results =
+        imageDao.search(
+            request.name(),
+            request.format(),
+            request.width(),
+            request.height(),
+            request.keywords());
+
+    if (results.isEmpty()) {
+      return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+    }
+
+    ArrayNode nodes = mapper.createArrayNode();
+    results.forEach(nodes::add);
+    return ResponseEntity.ok(nodes);
+  }
 }

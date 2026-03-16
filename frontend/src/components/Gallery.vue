@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import { ref, onMounted, watch, computed } from 'vue';
-import { 
-  getAllImages, 
-  deleteImage, 
-  getImagePath, 
-  getMetaData, 
-  getSimilarImages, 
-  getAllKeywords, 
+import { ref, onMounted, watch, computed } from "vue";
+import {
+  getAllImages,
+  deleteImage,
+  getImagePath,
+  getMetaData,
+  getSimilarImages,
+  getAllKeywords,
   addKeyword,
   deleteKeyword,
   searchImageIds,
-  type Image, 
-  type ImageMetadata 
-} from '../http-api';
-import ImageCarousel from './ImageCarousel.vue';
+  type Image,
+  type ImageMetadata,
+} from "../http-api";
+import ImageCarousel from "./ImageCarousel.vue";
 
 // --- TYPES ---
 interface SimilarImage {
@@ -24,7 +24,7 @@ interface SimilarImage {
 // --- STATE ---
 const images = ref<Image[]>([]);
 const isLoading = ref(true);
-const errorMessage = ref('');
+const errorMessage = ref("");
 const selectedImage = ref<Image | null>(null);
 
 // Metadata & Similarity Results
@@ -34,32 +34,31 @@ const isSearchingSimilar = ref(false);
 
 // Search Settings
 const similarityCount = ref(5);
-const selectedDescriptor = ref('rgb'); 
+const selectedDescriptor = ref("rgb");
 
 // Keywords State
 const allKeywords = ref<string[]>([]);
-const newKeyword = ref('');
-const keywordError = ref('');
-const keywordSuccess = ref('');
-
+const newKeyword = ref("");
+const keywordError = ref("");
+const keywordSuccess = ref("");
 
 // SEARCH STATE
 const allImages = ref<Image[]>([]); // To keep a full local copy
 const isSearching = ref(false);
 const searchCriteria = ref({
-  name: '',
-  format: '',
+  name: "",
+  format: "",
   width: null as number | null,
   height: null as number | null,
 });
-const searchKeywordsInput = ref('');
+const searchKeywordsInput = ref("");
 
 // --- COMPUTED ---
 // Filters the global list of keywords for autocomplete
 const filteredKeywords = computed(() => {
   if (!newKeyword.value.trim()) return allKeywords.value;
-  return allKeywords.value.filter(kw =>
-    kw.toLowerCase().includes(newKeyword.value.toLowerCase())
+  return allKeywords.value.filter((kw) =>
+    kw.toLowerCase().includes(newKeyword.value.toLowerCase()),
   );
 });
 
@@ -67,13 +66,13 @@ const filteredKeywords = computed(() => {
 
 const loadImages = async () => {
   isLoading.value = true;
-  errorMessage.value = '';
+  errorMessage.value = "";
   try {
     const fetchedImages = await getAllImages();
     allImages.value = fetchedImages;
     images.value = [...fetchedImages]; // Initializes the view with all images
   } catch (error) {
-    errorMessage.value = 'Failed to load images from server';
+    errorMessage.value = "Failed to load images from server";
   } finally {
     isLoading.value = false;
   }
@@ -83,7 +82,7 @@ const loadKeywords = async () => {
   try {
     allKeywords.value = await getAllKeywords();
   } catch (error) {
-    console.error('Error loading keywords:', error);
+    console.error("Error loading keywords:", error);
   }
 };
 
@@ -98,7 +97,11 @@ const loadMetaData = async (id: number) => {
 const loadSimilarImages = async (id: number) => {
   isSearchingSimilar.value = true;
   try {
-    const results = await getSimilarImages(id, selectedDescriptor.value, similarityCount.value);
+    const results = await getSimilarImages(
+      id,
+      selectedDescriptor.value,
+      similarityCount.value,
+    );
     similarImages.value = results;
   } catch (error) {
     similarImages.value = [];
@@ -109,35 +112,43 @@ const loadSimilarImages = async (id: number) => {
 
 // SEARCH FUNCTIONS
 const executeSearch = async () => {
-  if (!searchCriteria.value.name && !searchCriteria.value.format && 
-      !searchCriteria.value.width && !searchCriteria.value.height && !searchKeywordsInput.value) {
+  if (
+    !searchCriteria.value.name &&
+    !searchCriteria.value.format &&
+    !searchCriteria.value.width &&
+    !searchCriteria.value.height &&
+    !searchKeywordsInput.value
+  ) {
     resetSearch();
     return;
   }
 
   isSearching.value = true;
-  errorMessage.value = '';
-  
+  errorMessage.value = "";
+
   try {
-    const kws = searchKeywordsInput.value.split(',').map(k => k.trim()).filter(k => k);
-    
+    const kws = searchKeywordsInput.value
+      .split(",")
+      .map((k) => k.trim())
+      .filter((k) => k);
+
     const matchingIds = await searchImageIds({
       name: searchCriteria.value.name || undefined,
       format: searchCriteria.value.format || undefined,
-      width: searchCriteria.value.width ?? undefined,   // ← null → undefined
+      width: searchCriteria.value.width ?? undefined, // ← null → undefined
       height: searchCriteria.value.height ?? undefined, // ← null → undefined
-      keywords: kws.length > 0 ? kws.join(',') : undefined
+      keywords: kws.length > 0 ? kws.join(",") : undefined,
     });
 
-    images.value = allImages.value.filter(img => matchingIds.includes(img.id));
+    images.value = allImages.value.filter((img) =>
+      matchingIds.includes(img.id),
+    );
   } catch (error: any) {
     images.value = [];
   } finally {
     isSearching.value = false;
   }
 };
-
-
 
 // --- ACTIONS ---
 
@@ -151,26 +162,31 @@ const closeDetail = () => {
 
 const submitAddKeyword = async () => {
   if (!newKeyword.value.trim() || !selectedImage.value) return;
-  
-  keywordError.value = '';
-  keywordSuccess.value = '';
+
+  keywordError.value = "";
+  keywordSuccess.value = "";
 
   try {
     await addKeyword(selectedImage.value.id, newKeyword.value.trim());
-    
+
     // Immediate local update for the UI
-    if (metaData.value && !metaData.value.keywords.includes(newKeyword.value.trim())) {
+    if (
+      metaData.value &&
+      !metaData.value.keywords.includes(newKeyword.value.trim())
+    ) {
       metaData.value.keywords.push(newKeyword.value.trim());
     }
-    
+
     // Add to global list if new
     if (!allKeywords.value.includes(newKeyword.value.trim())) {
       allKeywords.value.push(newKeyword.value.trim());
     }
 
     keywordSuccess.value = `Added!`;
-    newKeyword.value = '';
-    setTimeout(() => { keywordSuccess.value = ''; }, 3000);
+    newKeyword.value = "";
+    setTimeout(() => {
+      keywordSuccess.value = "";
+    }, 3000);
   } catch (error: any) {
     keywordError.value = "Error adding keyword";
   }
@@ -181,13 +197,15 @@ const submitDeleteKeyword = async (kw: string) => {
     await deleteKeyword(selectedImage.value!.id, kw);
     // Update metaData since that's what's displayed
     if (metaData.value) {
-      metaData.value.keywords = metaData.value.keywords.filter(k => k !== kw);
+      metaData.value.keywords = metaData.value.keywords.filter((k) => k !== kw);
     }
     // Refresh global keywords list from server
     await loadKeywords();
   } catch (error: any) {
     keywordError.value = `Error deleting keyword: ${error.response?.data || error.message}`;
-    setTimeout(() => { keywordError.value = ''; }, 3000);
+    setTimeout(() => {
+      keywordError.value = "";
+    }, 3000);
   }
 };
 
@@ -196,37 +214,42 @@ const selectKeyword = (kw: string) => {
 };
 
 const removeImage = async (imageId: number) => {
-  if (!confirm('Are you sure?')) return;
+  if (!confirm("Are you sure?")) return;
   try {
     await deleteImage(imageId);
-    images.value = images.value.filter(img => img.id !== imageId);
+    images.value = images.value.filter((img) => img.id !== imageId);
     if (selectedImage.value?.id === imageId) closeDetail();
-  } catch (error) { console.error(error); }
+  } catch (error) {
+    console.error(error);
+  }
 };
 
 const downloadImage = async (image: Image) => {
   const response = await fetch(getImagePath(image.id));
   const blob = await response.blob();
   const url = window.URL.createObjectURL(blob);
-  const link = document.createElement('a');
+  const link = document.createElement("a");
   link.href = url;
   link.download = `IMG_${image.name}.jpg`;
   link.click();
 };
 
 const resetSearch = () => {
-  searchCriteria.value = { name: '', format: '', width: null, height: null };
-  searchKeywordsInput.value = '';
+  searchCriteria.value = { name: "", format: "", width: null, height: null };
+  searchKeywordsInput.value = "";
   images.value = [...allImages.value]; // Restores the initial list
 };
 
 // --- WATCHERS ---
-watch(() => selectedImage.value?.id, (newId) => {
-  if (newId) {
-    loadMetaData(newId);
-    loadSimilarImages(newId);
-  }
-});
+watch(
+  () => selectedImage.value?.id,
+  (newId) => {
+    if (newId) {
+      loadMetaData(newId);
+      loadSimilarImages(newId);
+    }
+  },
+);
 
 watch([similarityCount, selectedDescriptor], () => {
   if (selectedImage.value) loadSimilarImages(selectedImage.value.id);
@@ -243,25 +266,51 @@ onMounted(() => {
     <h2>Interactive Media Library</h2>
     <div class="search-panel" v-show="!selectedImage">
       <div class="search-inputs">
-        <input v-model="searchCriteria.name" type="text" placeholder="Image Name" @keyup.enter="executeSearch" />
-        
+        <input
+          v-model="searchCriteria.name"
+          type="text"
+          placeholder="Image Name"
+          @keyup.enter="executeSearch"
+        />
+
         <select v-model="searchCriteria.format">
           <option value="">All Formats</option>
           <option value="image/jpeg">JPEG / JPG</option>
           <option value="image/png">PNG</option>
         </select>
-        
-        <input v-model="searchCriteria.width" type="number" placeholder="Width (px)" @keyup.enter="executeSearch" />
-        <input v-model="searchCriteria.height" type="number" placeholder="Height (px)" @keyup.enter="executeSearch" />
-        
-        <input v-model="searchKeywordsInput" type="text" placeholder="Keywords (comma separated)" @keyup.enter="executeSearch" />
+
+        <input
+          v-model="searchCriteria.width"
+          type="number"
+          placeholder="Width (px)"
+          @keyup.enter="executeSearch"
+        />
+        <input
+          v-model="searchCriteria.height"
+          type="number"
+          placeholder="Height (px)"
+          @keyup.enter="executeSearch"
+        />
+
+        <input
+          v-model="searchKeywordsInput"
+          type="text"
+          placeholder="Keywords (comma separated)"
+          @keyup.enter="executeSearch"
+        />
       </div>
-      
+
       <div class="search-actions">
-        <button class="btn-search" @click="executeSearch" :disabled="isSearching">
-          {{ isSearching ? 'Searching...' : '🔍 Filter' }}
+        <button
+          class="btn-search"
+          @click="executeSearch"
+          :disabled="isSearching"
+        >
+          {{ isSearching ? "Searching..." : "🔍 Filter" }}
         </button>
-        <button class="btn-reset" @click="resetSearch" :disabled="isSearching">✖ Clear</button>
+        <button class="btn-reset" @click="resetSearch" :disabled="isSearching">
+          ✖ Clear
+        </button>
       </div>
     </div>
 
@@ -274,11 +323,11 @@ onMounted(() => {
       <button @click="loadImages">Retry</button>
     </div>
 
-    <ImageCarousel 
-      v-else-if="!selectedImage && images.length > 0"  
+    <ImageCarousel
+      v-else-if="!selectedImage && images.length > 0"
       :images="images"
       @select="openImage"
-      @delete="removeImage" 
+      @delete="removeImage"
       @download="downloadImage"
     ></ImageCarousel>
 
@@ -286,14 +335,17 @@ onMounted(() => {
       <p>No images in database.</p>
     </div>
 
-    <div v-else-if="selectedImage" class="detail-view"> 
+    <div v-else-if="selectedImage" class="detail-view">
       <div class="header-actions">
         <button @click="closeDetail" class="back-btn">← Back to gallery</button>
       </div>
 
       <div class="main-detail-content">
         <div class="image-focus">
-          <img :src="getImagePath(selectedImage.id)" :alt="selectedImage.name" />
+          <img
+            :src="getImagePath(selectedImage.id)"
+            :alt="selectedImage.name"
+          />
         </div>
 
         <aside class="side-panel">
@@ -301,11 +353,20 @@ onMounted(() => {
             <h3>Information</h3>
             <p><strong>Name:</strong> {{ metaData.name }}</p>
             <p><strong>Resolution:</strong> {{ metaData.size }}</p>
-            
+
             <div class="tags-container">
-              <span v-for="tag in metaData.keywords" :key="tag" class="keyword-tag">
+              <span
+                v-for="tag in metaData.keywords"
+                :key="tag"
+                class="keyword-tag"
+              >
                 #{{ tag }}
-                <button class="kw-delete-btn" @mousedown.prevent="submitDeleteKeyword(tag)">✕</button>
+                <button
+                  class="kw-delete-btn"
+                  @mousedown.prevent="submitDeleteKeyword(tag)"
+                >
+                  ✕
+                </button>
               </span>
             </div>
 
@@ -323,9 +384,9 @@ onMounted(() => {
 
             <div v-if="filteredKeywords.length > 0" class="suggestion-tags">
               <span class="suggestion-label">Available keywords:</span>
-              <span 
-                v-for="kw in filteredKeywords" 
-                :key="kw" 
+              <span
+                v-for="kw in filteredKeywords"
+                :key="kw"
                 class="suggestion-tag"
                 @click="selectKeyword(kw)"
               >
@@ -341,7 +402,9 @@ onMounted(() => {
           <section class="settings">
             <h3>Similarity Search</h3>
             <div class="control-group">
-              <label>Display: <strong>{{ similarityCount }}</strong> images</label>
+              <label
+                >Display: <strong>{{ similarityCount }}</strong> images</label
+              >
               <input type="range" v-model="similarityCount" min="1" max="24" />
             </div>
             <div class="control-group">
@@ -358,65 +421,251 @@ onMounted(() => {
             ⬇️ Download Original
           </button>
         </aside>
-      </div> 
+      </div>
 
       <section class="similar-section">
         <h3>Similar Results</h3>
-        <div v-if="isSearchingSimilar" class="loading-similar">Finding matches...</div>
+        <div v-if="isSearchingSimilar" class="loading-similar">
+          Finding matches...
+        </div>
         <div v-else class="similar-grid">
-          <div v-for="sim in similarImages" :key="sim.id" class="similar-card" @click="openImage({id: sim.id, name: 'Similar'} as Image)">
+          <div
+            v-for="sim in similarImages"
+            :key="sim.id"
+            class="similar-card"
+            @click="openImage({ id: sim.id, name: 'Similar' } as Image)"
+          >
             <img :src="getImagePath(sim.id)" alt="Similar" />
             <div class="score-badge">Score: {{ sim.score.toFixed(4) }}</div>
           </div>
         </div>
       </section>
-    </div> 
-  </div> 
+    </div>
+  </div>
 </template>
 
 <style scoped>
-.gallery-container { max-width: 1400px; margin: 0 auto; padding: 20px; font-family: 'Inter', sans-serif; }
-.detail-view { display: flex; flex-direction: column; gap: 30px; animation: slideUp 0.4s ease-out; }
-.main-detail-content { display: flex; gap: 30px; align-items: flex-start; }
+.gallery-container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 20px;
+  font-family: "Inter", sans-serif;
+}
+.detail-view {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  animation: slideUp 0.4s ease-out;
+}
+.main-detail-content {
+  display: flex;
+  gap: 30px;
+  align-items: flex-start;
+}
 
 /* Image Display */
-.image-focus { flex: 2; background: #1a202c; padding: 15px; border-radius: 16px; display: flex; justify-content: center; }
-.image-focus img { max-width: 100%; max-height: 70vh; object-fit: contain; border-radius: 8px; }
+.image-focus {
+  flex: 2;
+  background: #1a202c;
+  padding: 15px;
+  border-radius: 16px;
+  display: flex;
+  justify-content: center;
+}
+.image-focus img {
+  max-width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  border-radius: 8px;
+}
 
 /* Side Panel */
-.side-panel { flex: 1; background: white; padding: 25px; border-radius: 16px; border: 1px solid #e2e8f0; position: sticky; top: 20px; }
-.separator { margin: 20px 0; border: none; border-top: 1px solid #edf2f7; }
+.side-panel {
+  flex: 1;
+  background: white;
+  padding: 25px;
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  position: sticky;
+  top: 20px;
+}
+.separator {
+  margin: 20px 0;
+  border: none;
+  border-top: 1px solid #edf2f7;
+}
 
 /* Keywords UI */
-.tags-container { display: flex; flex-wrap: wrap; gap: 6px; margin: 15px 0; }
-.keyword-tag { background: #e0e7ff; color: #3730a3; padding: 4px 10px; border-radius: 12px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;}
-.kw-delete-btn { background: none; border: none; color: #3730a3; cursor: pointer; font-size: 11px; padding: 0; line-height: 1; }
-.kw-delete-btn:hover { color: #dc3545; }
-.kw-error { color: #dc3545; font-size: 12px; margin-top: 5px; }
-.add-keyword-area { display: flex; gap: 8px; margin-top: 10px; }
-.input-wrapper { position: relative; flex: 1; }
-.input-wrapper input { width: 100%; padding: 8px; border: 1px solid #cbd5e0; border-radius: 6px; }
-.suggestions-list { position: absolute; bottom: 100%; left: 0; right: 0; background: white; border: 1px solid #cbd5e0; border-radius: 6px; z-index: 100; max-height: 120px; overflow-y: auto; box-shadow: 0 -4px 6px -1px rgba(0,0,0,0.1); }
-.suggestions-list li { padding: 8px; cursor: pointer; }
-.suggestions-list li:hover { background: #f0f4ff; }
-.add-btn { background: #6366f1; color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; }
-.suggestion-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.suggestion-tag { background: #f0f4ff; color: #6366f1; border: 1px solid #c7d2fe; padding: 3px 10px; border-radius: 12px; font-size: 12px; cursor: pointer; transition: background 0.2s; }
-.suggestion-tag:hover { background: #e0e7ff; }
-.suggestion-label { font-size: 11px; color: #94a3b8; width: 100%; margin-bottom: 2px; }
+.tags-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 15px 0;
+}
+.keyword-tag {
+  background: #e0e7ff;
+  color: #3730a3;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.kw-delete-btn {
+  background: none;
+  border: none;
+  color: #3730a3;
+  cursor: pointer;
+  font-size: 11px;
+  padding: 0;
+  line-height: 1;
+}
+.kw-delete-btn:hover {
+  color: #dc3545;
+}
+.kw-error {
+  color: #dc3545;
+  font-size: 12px;
+  margin-top: 5px;
+}
+.add-keyword-area {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.input-wrapper {
+  position: relative;
+  flex: 1;
+}
+.input-wrapper input {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #cbd5e0;
+  border-radius: 6px;
+}
+.suggestions-list {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  background: white;
+  border: 1px solid #cbd5e0;
+  border-radius: 6px;
+  z-index: 100;
+  max-height: 120px;
+  overflow-y: auto;
+  box-shadow: 0 -4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+.suggestions-list li {
+  padding: 8px;
+  cursor: pointer;
+}
+.suggestions-list li:hover {
+  background: #f0f4ff;
+}
+.add-btn {
+  background: #6366f1;
+  color: white;
+  border: none;
+  padding: 8px 15px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.suggestion-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.suggestion-tag {
+  background: #f0f4ff;
+  color: #6366f1;
+  border: 1px solid #c7d2fe;
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.suggestion-tag:hover {
+  background: #e0e7ff;
+}
+.suggestion-label {
+  font-size: 11px;
+  color: #94a3b8;
+  width: 100%;
+  margin-bottom: 2px;
+}
 
 /* Similar Grid */
-.similar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 20px; margin-top: 20px; }
-.similar-card { cursor: pointer; border-radius: 8px; overflow: hidden; position: relative; transition: transform 0.2s; }
-.similar-card img { width: 100%; height: 120px; object-fit: cover; }
-.score-badge { position: absolute; bottom: 0; width: 100%; background: rgba(0,0,0,0.7); color: white; font-size: 10px; text-align: center; padding: 3px; }
+.similar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 20px;
+  margin-top: 20px;
+}
+.similar-card {
+  cursor: pointer;
+  border-radius: 8px;
+  overflow: hidden;
+  position: relative;
+  transition: transform 0.2s;
+}
+.similar-card img {
+  width: 100%;
+  height: 120px;
+  object-fit: cover;
+}
+.score-badge {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  background: rgba(0, 0, 0, 0.7);
+  color: white;
+  font-size: 10px;
+  text-align: center;
+  padding: 3px;
+}
 
 /* Utils */
-.back-btn { padding: 10px 18px; background: #f1f5f9; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; }
-.control-group { margin-bottom: 15px; display: flex; flex-direction: column; gap: 5px; }
-.download-btn { width: 100%; margin-top: 15px; padding: 14px; background: #10b981; color: white; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; }
-.status-box { text-align: center; padding: 60px; background: #f8fafc; border-radius: 12px; }
-.kw-success { color: #10b981; font-size: 12px; margin-top: 5px; }
+.back-btn {
+  padding: 10px 18px;
+  background: #f1f5f9;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: bold;
+}
+.control-group {
+  margin-bottom: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.download-btn {
+  width: 100%;
+  margin-top: 15px;
+  padding: 14px;
+  background: #10b981;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.status-box {
+  text-align: center;
+  padding: 60px;
+  background: #f8fafc;
+  border-radius: 12px;
+}
+.kw-success {
+  color: #10b981;
+  font-size: 12px;
+  margin-top: 5px;
+}
 .search-panel {
   background: white;
   border: 1px solid #e2e8f0;
@@ -468,8 +717,13 @@ onMounted(() => {
   transition: background 0.2s;
 }
 
-.btn-search:hover:not(:disabled) { background: #4f46e5; }
-.btn-search:disabled { background: #9ca3af; cursor: not-allowed; }
+.btn-search:hover:not(:disabled) {
+  background: #4f46e5;
+}
+.btn-search:disabled {
+  background: #9ca3af;
+  cursor: not-allowed;
+}
 
 .btn-reset {
   background: #f1f5f9;
@@ -482,7 +736,14 @@ onMounted(() => {
   transition: all 0.2s;
 }
 
-.btn-reset:hover:not(:disabled) { background: #e2e8f0; color: #1e293b; }
+.btn-reset:hover:not(:disabled) {
+  background: #e2e8f0;
+  color: #1e293b;
+}
 
-@media (max-width: 1024px) { .main-detail-content { flex-direction: column; } }
+@media (max-width: 1024px) {
+  .main-detail-content {
+    flex-direction: column;
+  }
+}
 </style>

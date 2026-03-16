@@ -61,10 +61,10 @@ Make sure you have a `cremi` alias in your `~/.ssh/config`.
 
 ### 4. Images Directory
 
-Create an `images/` directory at the project root:
+Create an `images/` directory in the backend folder:
 
 ```bash
-mkdir images
+mkdir backend/images
 ```
 
 ---

@@ -24,7 +24,7 @@ public class ImageService {
 
   private final DescriptorService descriptorService;
 
-  @Value("${images.directory:../images}")
+  @Value("${images.directory:images}")
   private String imagesDirPath;
 
   public ImageService(ImageDao imageDao, DescriptorService descriptorService) {

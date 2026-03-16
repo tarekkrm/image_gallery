@@ -19,7 +19,7 @@ public class DatabaseService implements InitializingBean {
 
   @Autowired private ImageService imageService;
 
-  @Value("${images.directory:../images}")
+  @Value("${images.directory:images}")
   private String imagesDirPath;
 
   @Override

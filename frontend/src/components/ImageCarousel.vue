@@ -1,24 +1,28 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
-import { getImagePath, type Image } from '../http-api';
+import { ref, watch } from "vue";
+import { getImagePath, type Image } from "../http-api";
 
-const props = defineProps<{// parent (gallery component) send images
-  images: Image[]
+const props = defineProps<{
+  // parent (gallery component) send images
+  images: Image[];
 }>();
 
 const emit = defineEmits<{
-  (e: 'select', image: Image): void
-  (e: 'delete', id: number): void
-  (e: 'download', image: Image): void 
-}>();//event that could be send to parent component 
+  (e: "select", image: Image): void;
+  (e: "delete", id: number): void;
+  (e: "download", image: Image): void;
+}>(); //event that could be send to parent component
 
 const currentIndex = ref(0);
 
-watch(() => props.images.length, (newLength) => {
-  if (currentIndex.value >= newLength && newLength > 0) {
-    currentIndex.value = newLength - 1;
-  }
-});
+watch(
+  () => props.images.length,
+  (newLength) => {
+    if (currentIndex.value >= newLength && newLength > 0) {
+      currentIndex.value = newLength - 1;
+    }
+  },
+);
 
 // Navigation
 const next = () => {
@@ -26,7 +30,8 @@ const next = () => {
 };
 
 const prev = () => {
-  currentIndex.value = (currentIndex.value - 1 + props.images.length) % props.images.length;
+  currentIndex.value =
+    (currentIndex.value - 1 + props.images.length) % props.images.length;
 };
 
 // Go to a specific image via the dots
@@ -38,20 +43,31 @@ const goTo = (index: number) => {
 <template>
   <div class="carousel-container" v-if="images.length > 0">
     <div class="carousel-viewport">
-      <div 
-        class="carousel-track" 
+      <div
+        class="carousel-track"
         :style="{ transform: `translateX(-${currentIndex * 100}%)` }"
       >
-        <div v-for="image in images" :key="image.id" class="carousel-slide" @click = "emit('select',image)">
+        <div
+          v-for="image in images"
+          :key="image.id"
+          class="carousel-slide"
+          @click="emit('select', image)"
+        >
           <img :src="getImagePath(image.id)" :alt="image.name" />
           <div class="carousel-caption">
             <h3>{{ image.name }}</h3>
-            <button class="btn-action btn-delete-mini" @click.stop="emit('delete', image.id)">
+            <button
+              class="btn-action btn-delete-mini"
+              @click.stop="emit('delete', image.id)"
+            >
               Delete
             </button>
-            <button class="btn-action btn-download" @click.stop="emit('download', image)">
-                Download
-              </button>
+            <button
+              class="btn-action btn-download"
+              @click.stop="emit('download', image)"
+            >
+              Download
+            </button>
           </div>
         </div>
       </div>
@@ -61,8 +77,8 @@ const goTo = (index: number) => {
     <button class="nav-btn next" @click="next">›</button>
 
     <div class="carousel-dots">
-      <span 
-        v-for="(_, index) in images" 
+      <span
+        v-for="(_, index) in images"
         :key="index"
         :class="['dot', { active: index === currentIndex }]"
         @click="goTo(index)"
@@ -80,7 +96,7 @@ const goTo = (index: number) => {
   border-radius: 16px;
   overflow: hidden;
   background: var(--card-bg);
-  box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
 }
 
 .carousel-viewport {
@@ -112,7 +128,7 @@ const goTo = (index: number) => {
   left: 0;
   right: 0;
   padding: 2rem;
-  background: linear-gradient(transparent, rgba(0,0,0,0.8));
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.8));
   color: white;
   text-align: left;
 }
@@ -138,9 +154,15 @@ const goTo = (index: number) => {
   z-index: 10;
 }
 
-.nav-btn:hover { background: var(--primary-color); }
-.prev { left: 1rem; }
-.next { right: 1rem; }
+.nav-btn:hover {
+  background: var(--primary-color);
+}
+.prev {
+  left: 1rem;
+}
+.next {
+  right: 1rem;
+}
 
 /* Dots indicateurs */
 .carousel-dots {
@@ -156,7 +178,7 @@ const goTo = (index: number) => {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: rgba(255,255,255,0.3);
+  background: rgba(255, 255, 255, 0.3);
   cursor: pointer;
   transition: all 0.3s;
 }

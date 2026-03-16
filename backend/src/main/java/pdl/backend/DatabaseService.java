@@ -10,9 +10,11 @@ import javax.imageio.ImageIO;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.DependsOn;
 import org.springframework.stereotype.Service;
 
 @Service
+@DependsOn("imageDao")
 public class DatabaseService implements InitializingBean {
 
   @Autowired private ImageDao imageDao;

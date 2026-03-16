@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import axios from 'axios';
+import { ref } from "vue";
+import axios from "axios";
 
 const file = ref<File | null>(null);
-const uploadMessage = ref('');
+const uploadMessage = ref("");
 const isLoading = ref(false);
 
 const handleFileUpload = (event: Event) => {
@@ -18,7 +18,7 @@ const handleFileUpload = (event: Event) => {
 
 const submitFile = async () => {
   if (!file.value) {
-    console.log('Please select a file');
+    console.log("Please select a file");
     return;
   }
 
@@ -26,21 +26,23 @@ const submitFile = async () => {
 
   try {
     const formData = new FormData();
-    formData.append('file', file.value);
+    formData.append("file", file.value);
 
-    await axios.post('/images', formData, {
+    await axios.post("/images", formData, {
       headers: {
-        'Content-Type': 'multipart/form-data'
-      }
+        "Content-Type": "multipart/form-data",
+      },
     });
 
-    uploadMessage.value = '✓ Upload successful!';
+    uploadMessage.value = "✓ Upload successful!";
     file.value = null;
-    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
-    if (fileInput) fileInput.value = '';
+    const fileInput = document.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    if (fileInput) fileInput.value = "";
   } catch (error: any) {
-    uploadMessage.value = '✗ Erreur lors de l\'upload';
-    console.error('Error:', error);
+    uploadMessage.value = "✗ Erreur lors de l'upload";
+    console.error("Error:", error);
   } finally {
     isLoading.value = false;
   }
@@ -51,15 +53,19 @@ const submitFile = async () => {
   <div class="container">
     <div>
       <h2>Upload une image</h2>
-      <hr/>
-      <label>Fichier
-        <input type="file" @change="handleFileUpload"/>
+      <hr />
+      <label
+        >Fichier
+        <input type="file" @change="handleFileUpload" />
       </label>
-      <br>
+      <br />
       <button @click="submitFile()" :disabled="isLoading">
-        {{ isLoading ? 'Upload...' : 'Submit' }}
+        {{ isLoading ? "Upload..." : "Submit" }}
       </button>
-      <p v-if="uploadMessage" :class="uploadMessage.includes('✓') ? 'success' : 'error'">
+      <p
+        v-if="uploadMessage"
+        :class="uploadMessage.includes('✓') ? 'success' : 'error'"
+      >
         {{ uploadMessage }}
       </p>
     </div>

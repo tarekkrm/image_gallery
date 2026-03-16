@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RouterLink, RouterView } from 'vue-router'
+import { RouterLink, RouterView } from "vue-router";
 </script>
 
 <template>
@@ -9,17 +9,11 @@ import { RouterLink, RouterView } from 'vue-router'
         <RouterLink to="/" class="logo">
           <span class="logo-icon">📸</span> L1E Manager
         </RouterLink>
-        
+
         <nav class="nav-links">
-          <RouterLink to="/" class="nav-item">
-            Home
-          </RouterLink>
-          <RouterLink to="/gallery" class="nav-item">
-            gallery
-          </RouterLink>
-          <RouterLink to="/upload" class="nav-item">
-            Upload
-          </RouterLink>
+          <RouterLink to="/" class="nav-item"> Home </RouterLink>
+          <RouterLink to="/gallery" class="nav-item"> gallery </RouterLink>
+          <RouterLink to="/upload" class="nav-item"> Upload </RouterLink>
         </nav>
       </div>
     </header>

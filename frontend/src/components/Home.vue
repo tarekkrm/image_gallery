@@ -1,46 +1,40 @@
 <script setup lang="ts">
-  import { ref,onMounted } from 'vue';
-  import axios from 'axios';
-  import {getImagePath} from '../http-api.ts'
+import { ref, onMounted } from "vue";
+import axios from "axios";
+import { getImagePath } from "../http-api.ts";
 
-  const msg = ref<any[]>([])
-  const selectedId = ref<number>(0)
-  onMounted(async () => {
-    try {
-      const response = await axios.get('/images');
-      if (response.status === 200) {
-        msg.value = response.data;
-        if (msg.value.length > 0) {
-          selectedId.value = msg.value[0].id;
-        }
+const msg = ref<any[]>([]);
+const selectedId = ref<number>(0);
+onMounted(async () => {
+  try {
+    const response = await axios.get("/images");
+    if (response.status === 200) {
+      msg.value = response.data;
+      if (msg.value.length > 0) {
+        selectedId.value = msg.value[0].id;
       }
-    } catch (error) {
-      console.error(error);
     }
-  });
-
+  } catch (error) {
+    console.error(error);
+  }
+});
 </script>
 
 <template>
-  
-
-    <h2>Available images :</h2>
+  <h2>Available images :</h2>
+  <div>
+    <select v-model.number="selectedId">
+      <option v-for="img in msg" :key="img.id" :value="img.id">
+        {{ img.name }}
+      </option>
+    </select>
     <div>
-      <select v-model.number="selectedId">
-        <option v-for="img in msg" :key="img.id" :value = "img.id">
-          {{  img.name }}
-        </option>
-      </select>
-      <div>
-      <img :src="getImagePath(selectedId)" alt="Selected image">
-      </div>
-
+      <img :src="getImagePath(selectedId)" alt="Selected image" />
+    </div>
   </div>
 </template>
 
 <style scoped>
-
-
 /* Contenu principal */
 #app {
   max-width: 800px;

@@ -10,9 +10,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-
 import javax.imageio.ImageIO;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,29 +24,25 @@ import org.springframework.test.util.ReflectionTestUtils;
 @SpringBootTest
 public class ImageInitializationTests {
 
-  @Autowired
-  private ImageDao imageDao;
+  @Autowired private ImageDao imageDao;
 
   // Disable DatabaseService to avoid exhausting the connection pool
   // by processing real images at Spring context startup
-  @MockitoBean
-  private DatabaseService databaseService;
+  @MockitoBean private DatabaseService databaseService;
 
-  @Autowired
-  private JdbcTemplate jdbcTemplate;
+  @Autowired private JdbcTemplate jdbcTemplate;
 
-  @TempDir
-  Path testImagesDir;
+  @TempDir Path testImagesDir;
 
   @BeforeEach
   public void setUp() throws Exception {
     doNothing().when(databaseService).afterPropertiesSet();
-    
+
     // CRITICAL ORDER: Delete "children" before "parents"
     jdbcTemplate.update("DELETE FROM image_keywords"); // Deletes related keywords
-    jdbcTemplate.update("DELETE FROM descriptors");    // Deletes related vectors
-    jdbcTemplate.update("DELETE FROM images");         // Now we can delete the image
-    
+    jdbcTemplate.update("DELETE FROM descriptors"); // Deletes related vectors
+    jdbcTemplate.update("DELETE FROM images"); // Now we can delete the image
+
     ReflectionTestUtils.setField(imageDao, "imagesDirPath", testImagesDir.toString());
   }
 
@@ -85,8 +79,10 @@ public class ImageInitializationTests {
     createTestImage(filename);
     jdbcTemplate.update(
         "INSERT INTO images (name, type, width, height) VALUES (?, ?, ?, ?)",
-        filename, "image/jpeg", 10, 10
-    );
+        filename,
+        "image/jpeg",
+        10,
+        10);
   }
 
   // ---------------------------------------------------------------
@@ -110,11 +106,13 @@ public class ImageInitializationTests {
     insertImageInDb("2.png");
     createNonImageFile("3.txt", "This is a text document");
     createNonImageFile("4.pdf", "This is a PDF");
-    createNonImageFile("5.js",  "console.log('hello')");
+    createNonImageFile("5.js", "console.log('hello')");
 
     imageDao.afterPropertiesSet();
 
-    assertEquals(2, imageDao.retrieveAll().size(),
+    assertEquals(
+        2,
+        imageDao.retrieveAll().size(),
         "Should load only 2 supported images, ignoring .txt, .pdf, .js files");
   }
 
@@ -131,7 +129,9 @@ public class ImageInitializationTests {
 
     imageDao.afterPropertiesSet();
 
-    assertEquals(1, imageDao.retrieveAll().size(),
+    assertEquals(
+        1,
+        imageDao.retrieveAll().size(),
         "Should load only 1 image from root directory, ignoring subdirectories");
   }
 
@@ -140,12 +140,11 @@ public class ImageInitializationTests {
     insertImageInDb("1.jpg");
 
     imageDao.afterPropertiesSet();
-    assertEquals(1, imageDao.retrieveAll().size(),
-        "Should load 1 image on first initialization");
+    assertEquals(1, imageDao.retrieveAll().size(), "Should load 1 image on first initialization");
 
     imageDao.afterPropertiesSet();
-    assertEquals(1, imageDao.retrieveAll().size(),
-        "Should not duplicate images on second initialization");
+    assertEquals(
+        1, imageDao.retrieveAll().size(), "Should not duplicate images on second initialization");
   }
 
   @Test

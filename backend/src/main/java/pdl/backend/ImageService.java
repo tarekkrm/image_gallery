@@ -70,8 +70,7 @@ public class ImageService {
       img.setId(id);
 
       // Create serial path base to id and store img on this file
-      String filename = id + ".jpg";
-      String outPath = imagesDirPath + "/" + filename;
+      String outPath = imagesDirPath + "/" + img.getName();
 
       try (FileOutputStream fos = new FileOutputStream(outPath)) {
         fos.write(img.getData());

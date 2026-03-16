@@ -32,6 +32,7 @@ public class DatabaseService implements InitializingBean {
     try (var stream = Files.list(imagesDir)) {
       stream
           .filter(Files::isRegularFile)
+          .filter(p -> !p.getFileName().toString().startsWith("."))
           .filter(p -> isSupportedImage(p.getFileName().toString()))
           .forEach(
               p -> {

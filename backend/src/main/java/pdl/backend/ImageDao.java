@@ -24,7 +24,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
 
   private final Map<Long, Image> images = new HashMap<>();
 
-  @Value("${images.directory:../images}")
+  @Value("${images.directory:images}")
   private String imagesDirPath;
 
   @Autowired private JdbcTemplate jdbcTemplate;

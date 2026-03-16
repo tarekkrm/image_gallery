@@ -24,3 +24,4 @@ Thumbs.db
 
 # --- Image Folder ---
 backend/images/*
+!backend/images/.gitkeep

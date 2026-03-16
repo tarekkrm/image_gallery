@@ -19,7 +19,7 @@ public class DatabaseService implements InitializingBean {
 
   @Autowired private ImageService imageService;
 
-  @Value("${images.directory:../images}")
+  @Value("${images.directory:images}")
   private String imagesDirPath;
 
   @Override
@@ -32,6 +32,7 @@ public class DatabaseService implements InitializingBean {
     try (var stream = Files.list(imagesDir)) {
       stream
           .filter(Files::isRegularFile)
+          .filter(p -> !p.getFileName().toString().startsWith("."))
           .filter(p -> isSupportedImage(p.getFileName().toString()))
           .forEach(
               p -> {

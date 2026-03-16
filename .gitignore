@@ -23,4 +23,5 @@ frontend/npm-debug.log*
 Thumbs.db
 
 # --- Image Folder ---
-images/*
+backend/images/*
+!backend/images/.gitkeep

@@ -24,12 +24,22 @@ public class DatabaseService implements InitializingBean {
   @Value("${images.directory:images}")
   private String imagesDirPath;
 
+  /**
+   * Synchronizes image files found on disk with the database when the service starts.
+   *
+   * @throws Exception if startup initialization fails
+   */
   @Override
   public void afterPropertiesSet() throws Exception {
     Path imagesDir = Paths.get(imagesDirPath);
     syncDiskImagesToDatabase(imagesDir);
   }
 
+  /**
+   * Imports supported image files that are present on disk but missing from the database.
+   *
+   * @param imagesDir directory containing image files to inspect
+   */
   private void syncDiskImagesToDatabase(Path imagesDir) {
     try (var stream = Files.list(imagesDir)) {
       stream
@@ -40,7 +50,7 @@ public class DatabaseService implements InitializingBean {
               p -> {
                 String filename = p.getFileName().toString();
 
-                // Skip if already in DB
+                // Skip the file when it is already indexed in the database.
                 if (imageDao.existsByName(filename)) return;
 
                 try {
@@ -58,6 +68,12 @@ public class DatabaseService implements InitializingBean {
     }
   }
 
+  /**
+   * Indicates whether a file name uses one of the supported image extensions.
+   *
+   * @param filename file name to validate
+   * @return {@code true} when the extension is supported
+   */
   private boolean isSupportedImage(String filename) {
     String lower = filename.toLowerCase();
     return lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png");

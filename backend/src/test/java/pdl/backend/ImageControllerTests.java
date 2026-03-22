@@ -61,22 +61,16 @@ public class ImageControllerTests {
 
   @Test
   public void addImageShouldReturnSuccess() throws Exception {
-    // 1. Create a real 1x1 pixel image in memory
+    // Create a small valid JPEG payload so the controller accepts the upload.
     BufferedImage tinyImage = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
-
-    // 2. Convert it to a byte array (JPEG format)
     ByteArrayOutputStream baos = new ByteArrayOutputStream();
     javax.imageio.ImageIO.write(tinyImage, "jpg", baos);
     byte[] validJpegBytes = baos.toByteArray();
 
-    // 3. Create the MockMultipartFile with these REAL bytes
     MockMultipartFile file =
         new MockMultipartFile("file", "img.jpg", MediaType.IMAGE_JPEG_VALUE, validJpegBytes);
 
-    // 4. Execute the test
     this.mockMvc.perform(multipart("/images").file(file)).andExpect(status().isCreated());
-
-    // 5. Verify that the service was called correctly
   }
 
   @Test
@@ -199,7 +193,8 @@ public class ImageControllerTests {
     verify(imageDAO).retrieveAllKeywords();
   }
 
-  // Testing one case is enough: the response is always a list (empty or full)
+  // One positive and one negative case per search mode is enough here because the
+  // controller always returns a plain list of identifiers when the DAO finds matches.
 
   @Test
   public void searchImagesShouldReturnSuccess() throws Exception {
@@ -269,10 +264,9 @@ public class ImageControllerTests {
 
   @Test
   public void getSimilarImagesShouldReturnSuccess() throws Exception {
-    // Mock of the existence of the source image
+    // Mock the presence of the source image and a similarity result list.
     when(imageDAO.retrieve(1L)).thenReturn(Optional.of(image));
 
-    // Mock of the result returned by the service
     List<Map<String, Object>> mockResults = new ArrayList<>();
     mockResults.add(Map.of("id", 2L, "score", 0.15));
     mockResults.add(Map.of("id", 3L, "score", 0.42));
@@ -292,7 +286,7 @@ public class ImageControllerTests {
 
   @Test
   public void getSimilarImagesShouldReturnNotFound() throws Exception {
-    // Case where the target image does not exist in the database
+    // Source image is missing, so the controller should stop before calling the service.
     when(imageDAO.retrieve(99L)).thenReturn(Optional.empty());
 
     this.mockMvc
@@ -304,7 +298,7 @@ public class ImageControllerTests {
 
   @Test
   public void getSimilarImagesShouldReturnBadRequest() throws Exception {
-    // Case where the image exists but the descriptor is invalid
+    // Source image exists but the descriptor type is invalid.
     when(imageDAO.retrieve(1L)).thenReturn(Optional.of(image));
 
     this.mockMvc
@@ -319,7 +313,7 @@ public class ImageControllerTests {
     when(imageDAO.retrieve(1L)).thenReturn(Optional.of(image));
     when(imageService.searchSimilarImages(1L, "hsv", 10)).thenReturn(new ArrayList<>());
 
-    // Test without the "number" parameter to verify the default value (10)
+    // Omit the number parameter to ensure the controller default value is used.
     this.mockMvc
         .perform(get("/images/1/similar").param("descriptor", "hsv"))
         .andExpect(status().isOk());
@@ -329,28 +323,22 @@ public class ImageControllerTests {
 
   @Test
   public void searchImagesByBodyShouldReturnSuccess() throws Exception {
-    // 1. Preparation of simulated data
     List<Long> results = List.of(10L, 20L);
-    // We create the request object (the record/class defined in your Controller)
     ImageController.ImageSearchRequest searchRequest =
         new ImageController.ImageSearchRequest("vacances", "image/jpeg", null, null, null);
 
-    // 2. Simulation of DAO behavior
     when(imageDAO.search("vacances", "image/jpeg", null, null, null)).thenReturn(results);
 
-    // 3. Execution of the request with a JSON Body
     this.mockMvc
         .perform(
             get("/images/search")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    objectMapper.writeValueAsString(searchRequest))) // Converts the object to JSON
+                .content(objectMapper.writeValueAsString(searchRequest)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$", hasSize(2)))
         .andExpect(jsonPath("$[0]").value(10))
         .andExpect(jsonPath("$[1]").value(20));
 
-    // 4. Verification that the DAO received the correct parameters
     verify(imageDAO).search("vacances", "image/jpeg", null, null, null);
   }
 
@@ -359,7 +347,6 @@ public class ImageControllerTests {
     ImageController.ImageSearchRequest searchRequest =
         new ImageController.ImageSearchRequest("introuvable", null, null, null, null);
 
-    // Simulation of an empty list
     when(imageDAO.search("introuvable", null, null, null, null)).thenReturn(new ArrayList<>());
 
     this.mockMvc

@@ -6,6 +6,7 @@ const file = ref<File | null>(null);
 const uploadMessage = ref("");
 const isLoading = ref(false);
 
+// Store the file currently selected by the user in the upload form.
 const handleFileUpload = (event: Event) => {
   const target = event.target as HTMLInputElement;
   if (target.files && target.files.length > 0) {
@@ -16,6 +17,7 @@ const handleFileUpload = (event: Event) => {
   }
 };
 
+// Submit the selected file to the backend and reset the form on success.
 const submitFile = async () => {
   if (!file.value) {
     console.log("Please select a file");

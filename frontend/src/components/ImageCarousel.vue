@@ -3,7 +3,7 @@ import { ref, watch } from "vue";
 import { getImagePath, type Image } from "../http-api";
 
 const props = defineProps<{
-  // parent (gallery component) send images
+  // Parent gallery component passes the list of images to display.
   images: Image[];
 }>();
 
@@ -11,30 +11,32 @@ const emit = defineEmits<{
   (e: "select", image: Image): void;
   (e: "delete", id: number): void;
   (e: "download", image: Image): void;
-}>(); //event that could be send to parent component
+}>(); // Events emitted back to the parent gallery component.
 
 const currentIndex = ref(0);
 
 watch(
   () => props.images.length,
   (newLength) => {
+    // Keep the current index valid when the image list shrinks after a delete/filter.
     if (currentIndex.value >= newLength && newLength > 0) {
       currentIndex.value = newLength - 1;
     }
   },
 );
 
-// Navigation
+// Move to the next image, looping back to the beginning when needed.
 const next = () => {
   currentIndex.value = (currentIndex.value + 1) % props.images.length;
 };
 
+// Move to the previous image, looping back from the start to the end.
 const prev = () => {
   currentIndex.value =
     (currentIndex.value - 1 + props.images.length) % props.images.length;
 };
 
-// Go to a specific image via the dots
+// Jump directly to an image selected through the navigation dots.
 const goTo = (index: number) => {
   currentIndex.value = index;
 };

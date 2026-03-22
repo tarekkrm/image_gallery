@@ -29,17 +29,34 @@ public class ImageDao implements Dao<Image>, InitializingBean {
 
   @Autowired private JdbcTemplate jdbcTemplate;
 
+  /**
+   * Returns the cached image associated with the given identifier when present.
+   *
+   * @param id identifier of the requested image
+   * @return an {@link Optional} containing the image when it is cached
+   */
   @Override
   public Optional<Image> retrieve(final long id) {
     Image m = images.get(id);
     return Optional.ofNullable(m);
   }
 
+  /**
+   * Returns all images currently loaded in the in-memory cache.
+   *
+   * @return list of cached images
+   */
   @Override
   public List<Image> retrieveAll() {
     return new ArrayList<Image>(images.values());
   }
 
+  /**
+   * Converts a float descriptor array to PostgreSQL pgvector text format.
+   *
+   * @param array descriptor array to format
+   * @return pgvector-compatible string representation
+   */
   private String formatVector(float[] array) {
     if (array == null || array.length == 0) return "[]";
 
@@ -54,9 +71,18 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     return sb.toString();
   }
 
+  /**
+   * Inserts an image and its descriptors into the database, then caches it in memory.
+   *
+   * @param img image to persist
+   * @param hist1D gradient descriptor
+   * @param hist2D HSV descriptor
+   * @param hist3D RGB descriptor
+   * @return generated identifier assigned by the database
+   */
   @Override
   public long create(final Image img, float[] hist1D, float[] hist2D, float[] hist3D) {
-    // 1) INSERT without id (PostgreSQL genrates it automatically)
+    // Insert the image first without an id: PostgreSQL generates it automatically.
     KeyHolder keyHolder = new GeneratedKeyHolder();
     jdbcTemplate.update(
         connection -> {
@@ -71,11 +97,11 @@ public class ImageDao implements Dao<Image>, InitializingBean {
           return ps;
         },
         keyHolder);
-    float[] rgb = hist3D; // 256 dimensions
-    float[] hsv = hist2D; // 96 dimensions
-    float[] grad = hist1D; // 512 dimensions
+    float[] rgb = hist3D;
+    float[] hsv = hist2D;
+    float[] grad = hist1D;
 
-    // 2) retrieve the generated id (extract specifically the "id" key)
+    // Retrieve the generated id from the database response.
     Long id = ((Number) keyHolder.getKeys().get("id")).longValue();
 
     jdbcTemplate.update(
@@ -91,32 +117,57 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     return id;
   }
 
+  /**
+   * Placeholder update method kept to satisfy the generic DAO contract.
+   *
+   * @param img image to update
+   * @param params update parameters
+   */
   @Override
   public void update(final Image img, final String[] params) {
-    // Not used
+    // Not used.
   }
 
+  /**
+   * Returns all keywords attached to the given image.
+   *
+   * @param id identifier of the image
+   * @return list of keywords associated with the image
+   */
   public List<String> getKeywords(final long id) {
     return jdbcTemplate.queryForList(
         "SELECT keyword FROM image_keywords WHERE image_id = ?", String.class, id);
   }
 
+  /**
+   * Adds a keyword to an image if the image exists and the pair is not already stored.
+   *
+   * @param id identifier of the target image
+   * @param keyword keyword to add
+   */
   public void addKeyword(final long id, final String keyword) {
-    // Verify that image exists
+    // Verify that the image exists in the in-memory cache.
     Image img = images.get(id);
     if (img == null) {
       throw new RuntimeException("Image introuvable : " + id);
     }
 
-    // Insert into DB (ignore if the keyword already exists)
+    // Insert into the database and ignore duplicates.
     jdbcTemplate.update(
         "INSERT INTO image_keywords (image_id, keyword) VALUES (?, ?) ON CONFLICT DO NOTHING",
         id,
         keyword);
   }
 
+  /**
+   * Deletes a keyword from an image after verifying that the association exists.
+   *
+   * @param id identifier of the target image
+   * @param keyword keyword to delete
+   * @throws IllegalArgumentException if the keyword is not associated with the image
+   */
   public void deleteKeyword(final long id, final String keyword) {
-    // Check that the keyword actually belongs to this image before deleting
+    // Check that the keyword actually belongs to this image before deleting it.
     Integer count =
         jdbcTemplate.queryForObject(
             "SELECT COUNT(*) FROM image_keywords WHERE image_id = ? AND keyword = ?",
@@ -130,11 +181,16 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         "DELETE FROM image_keywords WHERE image_id = ? AND keyword = ?", id, keyword);
   }
 
+  /**
+   * Deletes an image from the database, disk storage, and the in-memory cache.
+   *
+   * @param img image to delete
+   */
   @Override
   public void delete(final Image img) {
     this.jdbcTemplate.update("DELETE FROM images WHERE id = ?", img.getId());
 
-    // Use the actual filename
+    // Use the actual stored file name when removing the image from disk.
     Path filepath = Paths.get(imagesDirPath).resolve(img.getName());
     try {
       Files.deleteIfExists(filepath);
@@ -144,12 +200,25 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     images.remove(img.getId());
   }
 
+  /**
+   * Returns the distinct list of keywords stored across all images.
+   *
+   * @return list of unique keywords
+   */
   public List<String> retrieveAllKeywords() {
     return jdbcTemplate.queryForList(
         "SELECT DISTINCT keyword FROM image_keywords",
-        String.class); // Use distinct cause some img could have same keyword
+        String.class); // DISTINCT avoids duplicates shared by multiple images.
   }
 
+  /**
+   * Finds the closest images to a target image using the requested descriptor vector.
+   *
+   * @param targetImageId identifier of the reference image
+   * @param descriptorType descriptor family used for comparison
+   * @param limit maximum number of similar images to return
+   * @return list of image identifiers and similarity scores
+   */
   public List<Map<String, Object>> findSimilarImages(
       long targetImageId, String descriptorType, int limit) {
     String columnName =
@@ -160,7 +229,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
           default -> throw new IllegalArgumentException("Unknown descriptor: " + descriptorType);
         };
 
-    // <-> is the pgvector operator for Euclidean distance
+    // The <-> operator is provided by pgvector and computes Euclidean distance.
     String sql =
         String.format(
             """
@@ -186,6 +255,11 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         limit);
   }
 
+  /**
+   * Initializes database tables and refreshes the in-memory cache at startup.
+   *
+   * @throws Exception if initialization fails
+   */
   @Override
   public void afterPropertiesSet() throws Exception {
 
@@ -198,6 +272,16 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     loadImagesIntoMemory(imagesDir);
   }
 
+  /**
+   * Builds and executes a search query from the optional metadata and keyword filters.
+   *
+   * @param name optional image name fragment
+   * @param format optional MIME type filter
+   * @param width optional exact width filter
+   * @param height optional exact height filter
+   * @param keywords optional list of required keywords
+   * @return list of matching image identifiers
+   */
   public List<Long> search(
       String name, String format, Integer width, Integer height, List<String> keywords) {
     StringBuilder sql = new StringBuilder("SELECT DISTINCT i.id FROM images i");
@@ -238,8 +322,9 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     return jdbcTemplate.queryForList(sql.toString(), Long.class, params.toArray());
   }
 
+  /** Creates the database schema required for image storage and descriptors. */
   private void initializeDatabaseSchema() {
-    // 1) Create table if absent
+    // Create the main images table when it does not exist yet.
     jdbcTemplate.execute(
         "CREATE TABLE IF NOT EXISTS images ("
             + "id BIGSERIAL PRIMARY KEY, "
@@ -256,23 +341,27 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             + "hsv_hist vector(96), "
             + "gradient_hist vector(256));");
 
-    // Create keywords table
+    // Create the table storing keyword associations.
     jdbcTemplate.execute(
         "CREATE TABLE IF NOT EXISTS image_keywords ("
             + "image_id bigint REFERENCES images(id), "
             + "keyword varchar(255), "
             + "PRIMARY KEY (image_id, keyword))");
 
-    // Reset sequence
+    // Reset the sequence when the table is empty to keep ids starting from 1.
     Integer rowCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM images", Integer.class);
     if (rowCount != null && rowCount == 0) {
-
       jdbcTemplate.execute("ALTER SEQUENCE images_id_seq RESTART WITH 1");
     }
   }
 
+  /**
+   * Ensures the configured image directory exists before loading files from it.
+   *
+   * @param imagesDir directory expected to contain image files
+   */
   private void validateImageDirectory(Path imagesDir) {
-    // 2) Raise explicit error if folder doesn't exist (need 1)
+    // Raise an explicit startup error when the image directory is missing.
     if (!Files.exists(imagesDir)) {
       throw new IllegalStateException(
           "The 'images' directory does not exist at: "
@@ -281,6 +370,12 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     }
   }
 
+  /**
+   * Returns whether an image with the given file name already exists in the database.
+   *
+   * @param name image file name to look up
+   * @return {@code true} when an image with that name already exists
+   */
   public boolean existsByName(String name) {
     Integer count =
         jdbcTemplate.queryForObject(
@@ -288,15 +383,20 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     return count != null && count > 0;
   }
 
+  /**
+   * Loads images already stored in the database back into the in-memory cache.
+   *
+   * @param imagesDir directory containing the image files stored on disk
+   */
   private void loadImagesIntoMemory(Path imagesDir) {
-    // 4) DB -> memory
+    // Rebuild the in-memory cache from the database and disk at startup.
     jdbcTemplate.query(
         "SELECT id, name, type FROM images",
         (rs, rowNum) -> {
           Long id = rs.getLong("id");
           String name = rs.getString("name");
 
-          // Use original filename directly to find file on disk
+          // Use the original file name directly to find the file on disk.
           Path filePath = imagesDir.resolve(name);
 
           if (!Files.exists(filePath)) {
@@ -312,7 +412,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
 
           Image img = new Image(id, name, data);
           images.put(id, img);
-          return img; // to review
+          return img;
         });
   }
 }

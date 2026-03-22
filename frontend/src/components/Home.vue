@@ -5,11 +5,13 @@ import { getImagePath } from "../http-api.ts";
 
 const msg = ref<any[]>([]);
 const selectedId = ref<number>(0);
+
 onMounted(async () => {
   try {
     const response = await axios.get("/images");
     if (response.status === 200) {
       msg.value = response.data;
+      // Preselect the first available image so the preview is immediately populated.
       if (msg.value.length > 0) {
         selectedId.value = msg.value[0].id;
       }

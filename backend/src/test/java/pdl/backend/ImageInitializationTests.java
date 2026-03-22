@@ -27,7 +27,7 @@ public class ImageInitializationTests {
   @Autowired private ImageDao imageDao;
 
   // Disable DatabaseService to avoid exhausting the connection pool
-  // by processing real images at Spring context startup
+  // by processing real images at Spring context startup.
   @MockitoBean private DatabaseService databaseService;
 
   @Autowired private JdbcTemplate jdbcTemplate;
@@ -38,26 +38,25 @@ public class ImageInitializationTests {
   public void setUp() throws Exception {
     doNothing().when(databaseService).afterPropertiesSet();
 
-    // CRITICAL ORDER: Delete "children" before "parents"
-    jdbcTemplate.update("DELETE FROM image_keywords"); // Deletes related keywords
-    jdbcTemplate.update("DELETE FROM descriptors"); // Deletes related vectors
-    jdbcTemplate.update("DELETE FROM images"); // Now we can delete the image
+    // Cleanup order matters: remove children rows before parent rows.
+    jdbcTemplate.update("DELETE FROM image_keywords");
+    jdbcTemplate.update("DELETE FROM descriptors");
+    jdbcTemplate.update("DELETE FROM images");
 
     ReflectionTestUtils.setField(imageDao, "imagesDirPath", testImagesDir.toString());
   }
 
   @AfterEach
   public void tearDown() {
-    // Same order here for cleanup
+    // Repeat the same cleanup order after each test to keep isolation stable.
     jdbcTemplate.update("DELETE FROM image_keywords");
     jdbcTemplate.update("DELETE FROM descriptors");
     jdbcTemplate.update("DELETE FROM images");
   }
 
-  // ---------------------------------------------------------------
-  // Helpers
-  // ---------------------------------------------------------------
+  // Helpers -----------------------------------------------------------------
 
+  /** Creates a simple colored image file in the temporary images directory. */
   private void createTestImage(String filename) throws IOException {
     String fmt = filename.toLowerCase().endsWith(".png") ? "png" : "jpeg";
     BufferedImage img = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
@@ -70,11 +69,12 @@ public class ImageInitializationTests {
     Files.write(testImagesDir.resolve(filename), baos.toByteArray());
   }
 
+  /** Creates a non-image file so unsupported extensions can be tested explicitly. */
   private void createNonImageFile(String filename, String content) throws IOException {
     Files.write(testImagesDir.resolve(filename), content.getBytes());
   }
 
-  // Insert an image directly into the database + on disk (without DatabaseService)
+  /** Inserts an image record into the database and writes the matching file on disk. */
   private void insertImageInDb(String filename) throws IOException {
     createTestImage(filename);
     jdbcTemplate.update(
@@ -85,9 +85,7 @@ public class ImageInitializationTests {
         10);
   }
 
-  // ---------------------------------------------------------------
-  // Tests
-  // ---------------------------------------------------------------
+  // Tests -------------------------------------------------------------------
 
   @Test
   public void imageInitializationShouldLoadSupportedImageFormats() throws Exception {

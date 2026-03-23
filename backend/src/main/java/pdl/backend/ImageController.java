@@ -91,8 +91,9 @@ public class ImageController {
     if (file.isEmpty()) {
       return ResponseEntity.badRequest().body("Empty file");
     }
-
-    if (MediaType.IMAGE_JPEG_VALUE.equals(file.getContentType())) {
+    String contentType = file.getContentType();
+    if (MediaType.IMAGE_JPEG_VALUE.equals(contentType)
+        || MediaType.IMAGE_PNG_VALUE.equals(contentType)) {
       try {
         imageService.createAndIndex(file.getOriginalFilename(), file.getBytes());
         return ResponseEntity.status(HttpStatus.CREATED).build();

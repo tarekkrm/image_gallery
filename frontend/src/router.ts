@@ -1,7 +1,7 @@
 import { createWebHistory, createRouter } from "vue-router";
 import type { RouteRecordRaw } from "vue-router";
 
-// Centralized route table for the three main application pages.
+// Centralized route table for main application pages.
 const routes: Array<RouteRecordRaw> = [
   {
     path: "/",
@@ -21,6 +21,24 @@ const routes: Array<RouteRecordRaw> = [
     component: () => import("./components/Gallery.vue"),
     props: true,
   },
+  {
+    path: "/login",
+    name: "login",
+    component: () => import("./components/Login.vue"),
+    props: true,
+  },
+  {
+    path: "/register",
+    name: "register",
+    component: () => import("./components/Register.vue"),
+    props: true,
+  },
+  {
+    path: "/profile",
+    name: "profile",
+    component:() => import("./components/Profile.vue"),
+    props: true,
+  }
 ];
 
 const router = createRouter({

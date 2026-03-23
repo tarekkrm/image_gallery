@@ -14,6 +14,8 @@ import { RouterLink, RouterView } from "vue-router";
           <RouterLink to="/" class="nav-item"> Home </RouterLink>
           <RouterLink to="/gallery" class="nav-item"> gallery </RouterLink>
           <RouterLink to="/upload" class="nav-item"> Upload </RouterLink>
+          <RouterLink to="/login" class="nav-item"> Login </RouterLink>
+
         </nav>
       </div>
     </header>

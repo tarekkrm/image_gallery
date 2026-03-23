@@ -30,7 +30,7 @@ public class ImageSimilarityTests {
 
   @Autowired private JdbcTemplate jdbcTemplate;
 
-  // Disable DatabaseService to avoid scanning real images at startup
+  // Disable DatabaseService to avoid scanning real images at startup.
   @MockitoBean private DatabaseService databaseService;
 
   @BeforeEach
@@ -38,13 +38,12 @@ public class ImageSimilarityTests {
   void setUp() throws Exception {
     doNothing().when(databaseService).afterPropertiesSet();
 
-    // 1. Aggressive cleanup: truncate ALL tables
-    // Since DatabaseService is mocked, no "real" images will be reloaded anyway
+    // Reset every table because these tests build their own controlled similarity dataset.
     jdbcTemplate.update("DELETE FROM image_keywords");
     jdbcTemplate.update("DELETE FROM descriptors");
     jdbcTemplate.update("DELETE FROM images");
 
-    // 2. Clear the HashMap cache as well
+    // Clear the DAO cache as well so retrieve() matches the database state.
     Map<Long, Image> images = (Map<Long, Image>) ReflectionTestUtils.getField(imageDao, "images");
     if (images != null) {
       images.clear();
@@ -54,25 +53,25 @@ public class ImageSimilarityTests {
   @AfterEach
   @SuppressWarnings("unchecked")
   void tearDown() {
-    // Aggressive cleanup: truncate ALL tables
     jdbcTemplate.update("DELETE FROM image_keywords");
     jdbcTemplate.update("DELETE FROM descriptors");
     jdbcTemplate.update("DELETE FROM images");
 
-    // Clear the HashMap cache
     Map<Long, Image> images = (Map<Long, Image>) ReflectionTestUtils.getField(imageDao, "images");
     if (images != null) {
       images.clear();
     }
   }
 
-  // ---------------------------------------------------------------
-  // Helper: inserts directly into the database without going through imageDao.create()
-  // to avoid nested connection issues in create()
-  // ---------------------------------------------------------------
+  // Helpers -----------------------------------------------------------------
+
+  /**
+   * Inserts a deterministic test image directly into the database and DAO cache. This avoids nested
+   * connection issues that can happen with imageDao.create() in tests.
+   */
   @SuppressWarnings("unchecked")
   private long createTestImage(String name, float val1, float val2) {
-    // 1. Insert into images and retrieve the generated ID
+    // Insert the image row and retrieve the generated identifier.
     KeyHolder keyHolder = new GeneratedKeyHolder();
     jdbcTemplate.update(
         connection -> {
@@ -90,8 +89,7 @@ public class ImageSimilarityTests {
 
     long id = ((Number) keyHolder.getKeys().get("id")).longValue();
 
-    // 2. Build the vectors - differentiate across all dimensions
-    // to avoid ties in pgvector
+    // Build descriptors with slight variation to avoid ties in pgvector distances.
     float[] rgbHist = new float[512];
     rgbHist[0] = val1;
     rgbHist[1] = val2;
@@ -104,7 +102,7 @@ public class ImageSimilarityTests {
     gradHist[0] = val1;
     gradHist[1] = val2;
 
-    // 3. Insert into descriptors
+    // Insert matching descriptor rows for all supported comparison modes.
     jdbcTemplate.update(
         "INSERT INTO descriptors (img_id, rgb_hist, hsv_hist, gradient_hist) "
             + "VALUES (?, ?::vector, ?::vector, ?::vector)",
@@ -113,7 +111,7 @@ public class ImageSimilarityTests {
         formatVector(hsvHist),
         formatVector(gradHist));
 
-    // 4. Add to the DAO's in-memory HashMap so retrieve() works
+    // Mirror the insert in the DAO in-memory cache so retrieve() works during the test.
     Image img = new Image(id, name, new byte[] {0});
     Map<Long, Image> images = (Map<Long, Image>) ReflectionTestUtils.getField(imageDao, "images");
     images.put(id, img);
@@ -121,6 +119,7 @@ public class ImageSimilarityTests {
     return id;
   }
 
+  /** Converts a descriptor array to the pgvector string format expected by PostgreSQL. */
   private String formatVector(float[] array) {
     StringBuilder sb = new StringBuilder("[");
     for (int i = 0; i < array.length; i++) {
@@ -131,13 +130,7 @@ public class ImageSimilarityTests {
     return sb.toString();
   }
 
-  // ---------------------------------------------------------------
-  // Tests
-  // ---------------------------------------------------------------
-
-  // ---------------------------------------------------------------
-  // Tests
-  // ---------------------------------------------------------------
+  // Tests -------------------------------------------------------------------
 
   @Test
   void testHappyPathSimilarityOrder() {
@@ -148,11 +141,8 @@ public class ImageSimilarityTests {
     List<Map<String, Object>> similar = imageService.searchSimilarImages(idA, "rgb", 10);
 
     assertThat(similar).hasSize(2);
-    // We verify the IDs in the Map
-    assertThat(similar.get(0).get("id")).isEqualTo(idB); // The closest one first
-    assertThat(similar.get(1).get("id")).isEqualTo(idC); // The farthest one second
-
-    // We verify that the score is present
+    assertThat(similar.get(0).get("id")).isEqualTo(idB); // Closest match first.
+    assertThat(similar.get(1).get("id")).isEqualTo(idC); // Farthest match second.
     assertThat(similar.get(0)).containsKey("score");
   }
 
@@ -163,7 +153,7 @@ public class ImageSimilarityTests {
 
     List<Map<String, Object>> similar = imageService.searchSimilarImages(idA, "rgb", 10);
 
-    // The source image should not appear in the results
+    // The source image must never appear in its own result list.
     assertThat(similar).extracting(map -> map.get("id")).doesNotContain(idA);
   }
 

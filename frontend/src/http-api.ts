@@ -27,9 +27,7 @@ export interface SearchParams {
   keywords?: string;
 }
 
-/**
- * Retrieves the list of all images from the server
- */
+/** Retrieves the full list of images exposed by the backend. */
 export async function getAllImages(): Promise<Image[]> {
   try {
     const response = await axios.get("/images");
@@ -43,16 +41,12 @@ export async function getAllImages(): Promise<Image[]> {
   }
 }
 
-/**
- * Retrieves a specific image by its ID
- */
+/** Builds the direct image URL for a given identifier. */
 export function getImagePath(imageId: number): string {
   return `/images/${imageId}`;
 }
 
-/**
- * Upload a new image
- */
+/** Uploads a new image file through the multipart backend endpoint. */
 export async function uploadImage(file: File): Promise<number> {
   try {
     const formData = new FormData();
@@ -74,9 +68,7 @@ export async function uploadImage(file: File): Promise<number> {
   }
 }
 
-/**
- * Delete an image by its ID
- */
+/** Deletes an image by its identifier. */
 export async function deleteImage(imageId: number): Promise<void> {
   try {
     const response = await axios.delete(`/images/${imageId}`);
@@ -89,7 +81,8 @@ export async function deleteImage(imageId: number): Promise<void> {
   }
 }
 
-export async function getMetaData(imageId: number): Promise<any> {
+/** Retrieves the metadata payload associated with an image. */
+export async function getMetaData(imageId: number): Promise<ImageMetadata> {
   try {
     const response = await axios.get(`/images/${imageId}/metadata`);
     return response.data;
@@ -99,21 +92,17 @@ export async function getMetaData(imageId: number): Promise<any> {
   }
 }
 
-/**
- * Searches for images by attributes
- * Uses the SearchParams interface defined above
- */
+/** Sends the search criteria to the backend and returns the matching image ids. */
 export async function searchImageIds(params: SearchParams): Promise<number[]> {
   try {
-    // We send the criteria to the backend via query params
     const response = await axios.get("/images/search", { params });
 
     if (response.status === 200) {
-      return response.data; // Returns an array of IDs [1, 5, 12...]
+      return response.data;
     }
     return [];
   } catch (error: any) {
-    // If the backend returns 404 (no results), we return an empty list
+    // The backend uses 404 to represent a valid search with no results.
     if (error.response && error.response.status === 404) {
       return [];
     }
@@ -123,33 +112,33 @@ export async function searchImageIds(params: SearchParams): Promise<number[]> {
 }
 
 /**
- * Fetches a list of similar images based on a specific descriptor and limit.
- * @param id The target image ID to compare others against
- * @param descriptor The algorithm to use (rgb, hsv, or gradient)
- * @param limit The maximum number of results to return
+ * Fetches the images considered the most similar to a given reference image.
+ *
+ * @param id target image identifier
+ * @param descriptor descriptor family to use (rgb, hsv or gradient)
+ * @param number maximum number of similar images to request
  */
 export async function getSimilarImages(
   id: number,
   descriptor: string,
   number: number,
-): Promise<any> {
+): Promise<SimilarImage[]> {
   try {
     const response = await axios.get(`/images/${id}/similar`, {
       params: {
-        number: number,
-        descriptor: descriptor,
+        number,
+        descriptor,
       },
     });
 
-    // This returns the List<Map<String, Object>> from your Java backend
     return response.data;
   } catch (error) {
     console.error(`Error fetching similar images for ID ${id}:`, error);
+    throw error;
   }
 }
-/**
- * Retrieves the list of all keywords from the server
- */
+
+/** Retrieves the global keyword list used by the gallery and autocomplete. */
 export async function getAllKeywords(): Promise<string[]> {
   try {
     const response = await axios.get("/images/keywords");
@@ -160,9 +149,7 @@ export async function getAllKeywords(): Promise<string[]> {
   }
 }
 
-/**
- * Adds a keyword to an image
- */
+/** Adds a keyword to the given image. */
 export async function addKeyword(imageId: number, tag: string): Promise<void> {
   try {
     await axios.put(`/images/${imageId}/keywords`, null, {
@@ -174,9 +161,7 @@ export async function addKeyword(imageId: number, tag: string): Promise<void> {
   }
 }
 
-/**
- * Removes a keyword from an image
- */
+/** Removes a keyword from the given image. */
 export async function deleteKeyword(
   imageId: number,
   tag: string,

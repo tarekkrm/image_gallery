@@ -1,7 +1,7 @@
 import { createWebHistory, createRouter } from "vue-router";
 import type { RouteRecordRaw } from "vue-router";
-//import * as path from "node:path";
 
+// Centralized route table for the three main application pages.
 const routes: Array<RouteRecordRaw> = [
   {
     path: "/",

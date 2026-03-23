@@ -15,34 +15,34 @@ import {
 } from "../http-api";
 import ImageCarousel from "./ImageCarousel.vue";
 
-// --- TYPES ---
+// Types used locally for similarity results.
 interface SimilarImage {
   id: number;
   score: number;
 }
 
-// --- STATE ---
+// Core page state: gallery content, loading state and selected image.
 const images = ref<Image[]>([]);
 const isLoading = ref(true);
 const errorMessage = ref("");
 const selectedImage = ref<Image | null>(null);
 
-// Metadata & Similarity Results
+// Detail panel state: metadata and similarity results for the selected image.
 const metaData = ref<ImageMetadata | null>(null);
 const similarImages = ref<SimilarImage[]>([]);
 const isSearchingSimilar = ref(false);
 
-// Search Settings
+// Similarity search settings controlled by the detail panel.
 const similarityCount = ref(5);
 const selectedDescriptor = ref("rgb");
 
-// Keywords State
+// Keyword edition state for the selected image.
 const allKeywords = ref<string[]>([]);
 const newKeyword = ref("");
 const keywordError = ref("");
 const keywordSuccess = ref("");
 
-// SEARCH STATE
+// Search/filter state for the gallery view.
 const allImages = ref<Image[]>([]); // To keep a full local copy
 const isSearching = ref(false);
 const searchCriteria = ref({
@@ -53,8 +53,7 @@ const searchCriteria = ref({
 });
 const searchKeywordsInput = ref("");
 
-// --- COMPUTED ---
-// Filters the global list of keywords for autocomplete
+// Computed keyword suggestions used by the add-keyword autocomplete.
 const filteredKeywords = computed(() => {
   if (!newKeyword.value.trim()) return allKeywords.value;
   return allKeywords.value.filter((kw) =>
@@ -62,7 +61,7 @@ const filteredKeywords = computed(() => {
   );
 });
 
-// --- FUNCTIONS ---
+// Data-loading helpers ------------------------------------------------------
 
 const loadImages = async () => {
   isLoading.value = true;
@@ -70,7 +69,8 @@ const loadImages = async () => {
   try {
     const fetchedImages = await getAllImages();
     allImages.value = fetchedImages;
-    images.value = [...fetchedImages]; // Initializes the view with all images
+    // Keep both the full dataset and the currently displayed subset in sync.
+    images.value = [...fetchedImages];
   } catch (error) {
     errorMessage.value = "Failed to load images from server";
   } finally {
@@ -94,6 +94,7 @@ const loadMetaData = async (id: number) => {
   }
 };
 
+// Reload the similarity panel each time the selected image or settings change.
 const loadSimilarImages = async (id: number) => {
   isSearchingSimilar.value = true;
   try {
@@ -110,7 +111,7 @@ const loadSimilarImages = async (id: number) => {
   }
 };
 
-// SEARCH FUNCTIONS
+// Search helpers ------------------------------------------------------------
 const executeSearch = async () => {
   if (
     !searchCriteria.value.name &&
@@ -135,8 +136,9 @@ const executeSearch = async () => {
     const matchingIds = await searchImageIds({
       name: searchCriteria.value.name || undefined,
       format: searchCriteria.value.format || undefined,
-      width: searchCriteria.value.width ?? undefined, // ← null → undefined
-      height: searchCriteria.value.height ?? undefined, // ← null → undefined
+      // Convert null UI values to undefined so omitted filters are not sent.
+      width: searchCriteria.value.width ?? undefined,
+      height: searchCriteria.value.height ?? undefined,
       keywords: kws.length > 0 ? kws.join(",") : undefined,
     });
 
@@ -150,7 +152,7 @@ const executeSearch = async () => {
   }
 };
 
-// --- ACTIONS ---
+// UI actions ----------------------------------------------------------------
 
 const openImage = (image: Image) => {
   selectedImage.value = image;
@@ -169,7 +171,7 @@ const submitAddKeyword = async () => {
   try {
     await addKeyword(selectedImage.value.id, newKeyword.value.trim());
 
-    // Immediate local update for the UI
+    // Apply the change locally right away so the modal updates without a full reload.
     if (
       metaData.value &&
       !metaData.value.keywords.includes(newKeyword.value.trim())
@@ -177,7 +179,7 @@ const submitAddKeyword = async () => {
       metaData.value.keywords.push(newKeyword.value.trim());
     }
 
-    // Add to global list if new
+    // Keep the autocomplete source list in sync if the keyword is new.
     if (!allKeywords.value.includes(newKeyword.value.trim())) {
       allKeywords.value.push(newKeyword.value.trim());
     }
@@ -195,11 +197,11 @@ const submitAddKeyword = async () => {
 const submitDeleteKeyword = async (kw: string) => {
   try {
     await deleteKeyword(selectedImage.value!.id, kw);
-    // Update metaData since that's what's displayed
+    // Update the metadata panel because it is the source currently shown to the user.
     if (metaData.value) {
       metaData.value.keywords = metaData.value.keywords.filter((k) => k !== kw);
     }
-    // Refresh global keywords list from server
+    // Refresh the global keyword list so autocomplete stays accurate.
     await loadKeywords();
   } catch (error: any) {
     keywordError.value = `Error deleting keyword: ${error.response?.data || error.message}`;
@@ -237,13 +239,15 @@ const downloadImage = async (image: Image) => {
 const resetSearch = () => {
   searchCriteria.value = { name: "", format: "", width: null, height: null };
   searchKeywordsInput.value = "";
-  images.value = [...allImages.value]; // Restores the initial list
+  // Restore the original unfiltered gallery view.
+  images.value = [...allImages.value];
 };
 
-// --- WATCHERS ---
+// Watchers ------------------------------------------------------------------
 watch(
   () => selectedImage.value?.id,
   (newId) => {
+    // Opening a new image refreshes both metadata and similarity suggestions.
     if (newId) {
       loadMetaData(newId);
       loadSimilarImages(newId);
@@ -252,6 +256,7 @@ watch(
 );
 
 watch([similarityCount, selectedDescriptor], () => {
+  // Re-run the similarity search whenever the descriptor mode or requested count changes.
   if (selectedImage.value) loadSimilarImages(selectedImage.value.id);
 });
 

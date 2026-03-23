@@ -1,5 +1,9 @@
 package pdl.backend;
 
+import boofcv.io.image.ConvertBufferedImage;
+import boofcv.struct.image.GrayF32;
+import boofcv.struct.image.GrayU8;
+import boofcv.struct.image.Planar;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.FileOutputStream;
@@ -7,18 +11,11 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
 import javax.imageio.ImageIO;
-
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
 import org.springframework.stereotype.Service;
-
-import boofcv.io.image.ConvertBufferedImage;
-import boofcv.struct.image.GrayF32;
-import boofcv.struct.image.GrayU8;
-import boofcv.struct.image.Planar;
 
 @Service
 public class ImageService {
@@ -30,16 +27,28 @@ public class ImageService {
   @Value("${images.directory:images}")
   private String imagesDirPath;
 
+  /**
+   * Creates the service with its persistence and descriptor dependencies.
+   *
+   * @param imageDao DAO used to persist images and metadata
+   * @param descriptorService service used to compute image descriptors
+   */
   public ImageService(ImageDao imageDao, DescriptorService descriptorService) {
     this.imageDao = imageDao;
     this.descriptorService = descriptorService;
   }
 
+  /**
+   * Decodes image bytes, computes descriptors, persists the image, and saves it on disk.
+   *
+   * @param name original file name of the uploaded image
+   * @param data binary content of the uploaded image
+   */
   public void createAndIndex(String name, byte[] data) {
-    // Convert data to GrayU8 and Planar
+    // Convert uploaded bytes into BoofCV-compatible image representations.
     try {
       BufferedImage buffered =
-          ImageIO.read(new ByteArrayInputStream(data)); // BoofCV method do not take a byte array
+          ImageIO.read(new ByteArrayInputStream(data)); // BoofCV helpers do not take raw bytes.
       if (buffered == null) {
         throw new IOException("corrupt file");
       }
@@ -48,8 +57,8 @@ public class ImageService {
 
       String type =
           MediaTypeFactory.getMediaType(name).orElse(MediaType.APPLICATION_OCTET_STREAM).toString();
-      GrayU8 gray = new GrayU8(width, height); // gray matrice
-      ConvertBufferedImage.convertFrom(buffered, gray, true); // convert data to gray matrice
+      GrayU8 gray = new GrayU8(width, height); // Grayscale matrix used for gradient descriptors.
+      ConvertBufferedImage.convertFrom(buffered, gray, true);
 
       Planar<GrayU8> planarRgb = new Planar<>(GrayU8.class, width, height, 3);
       ConvertBufferedImage.convertFrom(buffered, planarRgb, true);
@@ -57,19 +66,18 @@ public class ImageService {
       Planar<GrayF32> planarHsv = new Planar<>(GrayF32.class, width, height, 3);
       ConvertBufferedImage.convertFrom(buffered, planarHsv, true);
 
-      // Compute hist
-
+      // Compute the descriptors before persisting the image.
       float[] hist1D = descriptorService.computeGradientHistogram(gray);
       float[] hist2D = descriptorService.computeHSVHistogram(planarHsv);
       float[] hist3D = descriptorService.computeRGBHistogram(planarRgb);
 
-      // create img and set the same id than DB
+      // Create the image object and let the database assign its identifier.
       Image img = new Image(name, data, width, height, type);
 
       long id = imageDao.create(img, hist1D, hist2D, hist3D);
       img.setId(id);
 
-      // Create serial path base to id and store img on this file
+      // Store the uploaded file on disk using its original file name.
       String outPath = imagesDirPath + "/" + img.getName();
 
       try (FileOutputStream fos = new FileOutputStream(outPath)) {
@@ -82,15 +90,30 @@ public class ImageService {
     }
   }
 
+  /**
+   * Builds the metadata payload exposed by the API for a stored image.
+   *
+   * @param img image whose metadata must be exposed
+   * @return map that will be serialized as JSON by Spring/Jackson
+   */
   public Map<String, Object> getImageMetadata(Image img) {
     Map<String, Object> response = new HashMap<>();
     response.put("name", img.getName());
     response.put("type", img.getType());
     response.put("keywords", imageDao.getKeywords(img.getId()));
     response.put("size", img.getWidth() + "x" + img.getHeight());
-    return response; //return a map convert to JSON with Jackson library
+    return response; // Returned as JSON through Jackson.
   }
 
+  /**
+   * Searches for images similar to a source image using the selected descriptor type.
+   *
+   * @param imageId identifier of the source image
+   * @param descriptorType descriptor family to compare
+   * @param limit maximum number of similar images to return
+   * @return list of similar image identifiers and scores
+   * @throws IllegalArgumentException if the source image does not exist
+   */
   public List<Map<String, Object>> searchSimilarImages(
       long imageId, String descriptorType, int limit) {
     if (imageDao.retrieve(imageId).isEmpty()) {

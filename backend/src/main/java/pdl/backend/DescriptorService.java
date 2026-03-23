@@ -8,21 +8,33 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class DescriptorService {
-  // Normalizes histograms to ensure scale invariance (size-independent).
-  // Stores relative proportions instead of absolute pixel counts.
   private static final int BINS = 256;
 
+  /**
+   * Normalizes a histogram so values represent pixel proportions instead of raw counts.
+   *
+   * @param hist histogram to normalize
+   * @param width image width in pixels
+   * @param height image height in pixels
+   * @return the normalized histogram
+   */
   public float[] normalize(float[] hist, int width, int height) {
     int totalPixels = width * height;
 
     for (int i = 0; i < hist.length; i++) {
-
       hist[i] = hist[i] / totalPixels;
     }
 
     return hist;
   }
 
+  /**
+   * Applies a convolution kernel to a grayscale image.
+   *
+   * @param input source grayscale image
+   * @param output destination image receiving the convolution result
+   * @param kernel convolution kernel to apply
+   */
   public static void convolution(GrayU8 input, GrayS16 output, int[][] kernel) {
     int radius = kernel.length / 2;
     for (int y = radius; y < input.height - radius; y++) {
@@ -30,7 +42,6 @@ public class DescriptorService {
         int sum = 0;
         for (int i = -radius; i <= radius; i++) {
           for (int j = -radius; j <= radius; j++) {
-
             sum += input.get(x + j, y + i) * kernel[i + radius][j + radius];
           }
         }
@@ -39,12 +50,18 @@ public class DescriptorService {
     }
   }
 
+  /**
+   * Computes a normalized histogram of gradient orientations using Sobel derivatives.
+   *
+   * @param image grayscale image used to compute the descriptor
+   * @return normalized gradient histogram
+   */
   public float[] computeGradientHistogram(GrayU8 image) {
     float[] hist = new float[BINS];
-    // create 2 matrices to stock derivation
+    // Create two matrices to store horizontal and vertical derivatives.
     GrayS16 derivX = new GrayS16(image.width, image.height);
     GrayS16 derivY = new GrayS16(image.width, image.height);
-    // create 2 kernel to compute sobel gradient
+    // Sobel kernels used to estimate image gradients.
     int[][] kernelX = {{-1, 0, 1}, {-2, 0, 2}, {-1, 0, 1}};
     int[][] kernelY = {{-1, -2, -1}, {0, 0, 0}, {1, 2, 1}};
 
@@ -55,9 +72,9 @@ public class DescriptorService {
       for (int x = 0; x < image.width; x++) {
         int dx = derivX.get(x, y);
         int dy = derivY.get(x, y);
-        // compute orientation [-Pi , Pi]
+        // Compute the gradient orientation in the range [-pi, pi].
         double angle = Math.atan2(dy, dx);
-        // convert angle to an index
+        // Convert the angle to a histogram bin index.
         int bin = (int) (((angle + Math.PI) / (2.0 * Math.PI)) * (BINS - 1));
         hist[bin]++;
       }
@@ -66,23 +83,29 @@ public class DescriptorService {
     return normalize(hist, image.width, image.height);
   }
 
+  /**
+   * Computes a normalized histogram over hue and saturation values.
+   *
+   * @param hsvImage HSV image used to compute the descriptor
+   * @return normalized HSV histogram
+   */
   public float[] computeHSVHistogram(Planar<GrayF32> hsvImage) {
     int hBins = 12;
     int sBins = 8;
-    float[] hist = new float[hBins * sBins]; // We use a 1D array to create easily a vector
+    float[] hist = new float[hBins * sBins]; // Stored in 1D form to keep a vector descriptor.
 
-    GrayF32 bandH = hsvImage.getBand(0); // [0, 2PI]
-    GrayF32 bandS = hsvImage.getBand(1); // [0, 1]
+    GrayF32 bandH = hsvImage.getBand(0); // Hue in [0, 2pi].
+    GrayF32 bandS = hsvImage.getBand(1); // Saturation in [0, 1].
 
     for (int y = 0; y < hsvImage.height; y++) {
       for (int x = 0; x < hsvImage.width; x++) {
         float h = bandH.get(x, y);
         float s = bandS.get(x, y);
 
-        int binH = (int) (h / (2.0f * (float) Math.PI) * hBins); // compute h index
-        int binS = (int) (s * sBins); // compute s index
+        int binH = (int) (h / (2.0f * (float) Math.PI) * hBins); // Hue bin index.
+        int binS = (int) (s * sBins); // Saturation bin index.
 
-        // case of cast out of range
+        // Clamp the cast result to remain inside the histogram bounds.
         if (binH >= hBins) binH = hBins - 1;
         if (binS >= sBins) binS = sBins - 1;
 
@@ -93,25 +116,29 @@ public class DescriptorService {
     return normalize(hist, hsvImage.width, hsvImage.height);
   }
 
+  /**
+   * Computes a compact normalized RGB histogram by grouping color intensities into bins.
+   *
+   * @param rgbImage RGB image used to compute the descriptor
+   * @return normalized RGB histogram
+   */
   public float[] computeRGBHistogram(Planar<GrayU8> rgbImage) {
     int bins = 8;
-    int divisor = 256 / bins; // regroup similar value of rgb
-    // We use a small number of bins (8x8x8) to prevent memory overflow
-    // and ensure the descriptor is compact and robust to slight color variations.
+    int divisor = 256 / bins; // Regroups similar RGB values into the same bucket.
+    // A small number of bins keeps the descriptor compact and robust to small color variations.
     float[] hist = new float[bins * bins * bins];
-    // get 3 differents band which represant red green and blue
+    // Retrieve the three bands corresponding to red, green and blue.
     GrayU8 bandR = rgbImage.getBand(0);
     GrayU8 bandG = rgbImage.getBand(1);
     GrayU8 bandB = rgbImage.getBand(2);
     for (int y = 0; y < rgbImage.height; y++) {
       for (int x = 0; x < rgbImage.width; x++) {
-        // get value of rgb for 1 pixel
-        // Mapping pixel intensities (0-255) to bin indices (0-7)
+        // Map pixel intensities from [0,255] to bin indices.
         int binR = bandR.get(x, y) / divisor;
         int binG = bandG.get(x, y) / divisor;
         int binB = bandB.get(x, y) / divisor;
 
-        // Flattening 3D coordinates (R, G, B) into a 1D vector index
+        // Flatten the 3D coordinates (R, G, B) into one vector index.
         int index = (binR * bins * bins) + (binG * bins) + binB;
 
         hist[index]++;

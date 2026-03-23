@@ -1,10 +1,12 @@
 package pdl.backend;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -21,10 +23,6 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-
 @RestController
 public class ImageController {
 
@@ -34,11 +32,23 @@ public class ImageController {
 
   private final ImageService imageService;
 
+  /**
+   * Creates the controller with its DAO and service dependencies.
+   *
+   * @param imageDao DAO used to retrieve and mutate stored images
+   * @param imageService service responsible for image-related business logic
+   */
   public ImageController(ImageDao imageDao, ImageService imageService) {
     this.imageDao = imageDao;
     this.imageService = imageService;
   }
 
+  /**
+   * Returns the binary content of an image when the identifier exists.
+   *
+   * @param id identifier of the requested image
+   * @return HTTP response containing the image bytes or a 404 status
+   */
   @RequestMapping(
       value = "/images/{id}",
       method = RequestMethod.GET,
@@ -47,9 +57,15 @@ public class ImageController {
     return imageDao
         .retrieve(id)
         .map(img -> ResponseEntity.ok(img.getData()))
-        .orElse(ResponseEntity.notFound().build());//if optional is not empty return img else return notfound
+        .orElse(ResponseEntity.notFound().build()); // If absent, return HTTP 404.
   }
 
+  /**
+   * Deletes an image resource and its stored file.
+   *
+   * @param id identifier of the image to delete
+   * @return HTTP response indicating whether the deletion succeeded
+   */
   @RequestMapping(value = "/images/{id}", method = RequestMethod.DELETE)
   public ResponseEntity<?> deleteImage(@PathVariable long id) {
     Optional<Image> img = imageDao.retrieve(id);
@@ -61,22 +77,27 @@ public class ImageController {
     }
   }
 
+  /**
+   * Uploads a JPEG image, computes its descriptors, and stores it.
+   *
+   * @param file uploaded multipart file
+   * @param redirectAttributes unused redirect attributes provided by Spring MVC
+   * @return HTTP response describing the upload result
+   * @throws IOException if Spring cannot read the uploaded file content
+   */
   @RequestMapping(value = "/images", method = RequestMethod.POST)
   public ResponseEntity<?> addImage(
       @RequestParam MultipartFile file, RedirectAttributes redirectAttributes) throws IOException {
     if (file.isEmpty()) {
-
       return ResponseEntity.badRequest().body("Empty file");
     }
 
     if (MediaType.IMAGE_JPEG_VALUE.equals(file.getContentType())) {
-
       try {
         imageService.createAndIndex(file.getOriginalFilename(), file.getBytes());
         return ResponseEntity.status(HttpStatus.CREATED).build();
 
       } catch (Exception e) {
-
         return ResponseEntity.badRequest().build();
       }
 
@@ -85,12 +106,19 @@ public class ImageController {
     }
   }
 
+  /**
+   * Adds a keyword to an existing image after validating the input tag.
+   *
+   * @param id identifier of the target image
+   * @param tag keyword to add
+   * @return HTTP response indicating the outcome of the update
+   */
   @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.PUT)
   public ResponseEntity<?> addKeyword(@PathVariable long id, @RequestParam String tag) {
     if (imageDao.retrieve(id).isEmpty()) {
       return new ResponseEntity<>(HttpStatus.NOT_FOUND);
     }
-    // Reject blank or whitespace-only tags
+    // Reject blank or whitespace-only tags.
     if (tag == null || tag.trim().isEmpty()) {
       return ResponseEntity.badRequest().body("Keyword cannot be empty");
     }
@@ -102,24 +130,37 @@ public class ImageController {
     }
   }
 
+  /**
+   * Removes a keyword from an image if both the image and keyword exist.
+   *
+   * @param id identifier of the target image
+   * @param tag keyword to delete
+   * @return HTTP response indicating the outcome of the deletion
+   */
   @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.DELETE)
   public ResponseEntity<?> deleteKeyword(@PathVariable long id, @RequestParam String tag) {
     if (imageDao.retrieve(id).isEmpty()) {
       return new ResponseEntity<>(HttpStatus.NOT_FOUND);
     }
-    // Reject blank or whitespace-only tags
+    // Reject blank or whitespace-only tags.
     if (tag == null || tag.trim().isEmpty()) {
       return ResponseEntity.badRequest().body("Keyword cannot be empty");
     }
     try {
       imageDao.deleteKeyword(id, tag.trim());
-      return ResponseEntity.noContent().build(); // 204 as per Besoin 13
+      return ResponseEntity.noContent().build(); // 204 as required by the needs specification.
     } catch (IllegalArgumentException e) {
-      // Keyword does not exist on this image
+      // The keyword is not associated with this image.
       return ResponseEntity.badRequest().body(e.getMessage());
     }
   }
 
+  /**
+   * Returns the metadata exposed for a stored image.
+   *
+   * @param id identifier of the requested image
+   * @return HTTP response containing the metadata payload
+   */
   @RequestMapping(value = "/images/{id}/metadata", method = RequestMethod.GET)
   public ResponseEntity<?> getMetadata(@PathVariable long id) {
     Image img =
@@ -130,12 +171,27 @@ public class ImageController {
     return ResponseEntity.ok(imageService.getImageMetadata(img));
   }
 
+  /**
+   * Lists every distinct keyword currently associated with images.
+   *
+   * @return HTTP response containing all stored keywords
+   */
   @RequestMapping(value = "/images/keywords", method = RequestMethod.GET)
   public ResponseEntity<?> getKeywords() {
     List<String> keywords = imageDao.retrieveAllKeywords();
     return ResponseEntity.ok(keywords);
   }
 
+  /**
+   * Searches image identifiers using optional query-string filters.
+   *
+   * @param name optional image name fragment
+   * @param format optional MIME type filter
+   * @param width optional exact width filter
+   * @param height optional exact height filter
+   * @param keywords optional list of required keywords
+   * @return HTTP response containing matching image identifiers
+   */
   @RequestMapping(
       value = "/images/search",
       method = RequestMethod.GET,
@@ -159,15 +215,20 @@ public class ImageController {
     return ResponseEntity.ok(nodes);
   }
 
+  /**
+   * Returns the list of stored images with their identifiers, names, and keywords.
+   *
+   * @return JSON array describing all images currently known by the backend
+   */
   @RequestMapping(
       value = "/images",
       method = RequestMethod.GET,
       produces = "application/json; charset=UTF-8")
   @ResponseBody
   public ArrayNode getImageList() {
-    List<Image> Liste_img = imageDao.retrieveAll();
-    ArrayNode nodes = mapper.createArrayNode(); // the array containing photo metadata in JSON
-    Liste_img.forEach(
+    List<Image> listeImg = imageDao.retrieveAll();
+    ArrayNode nodes = mapper.createArrayNode(); // JSON array containing image metadata.
+    listeImg.forEach(
         img -> {
           ObjectNode element = mapper.createObjectNode();
           element.put("id", img.getId());
@@ -181,25 +242,33 @@ public class ImageController {
     return nodes;
   }
 
+  /**
+   * Returns the nearest images to a given source image for the selected descriptor.
+   *
+   * @param id identifier of the reference image
+   * @param number maximum number of similar images to return
+   * @param descriptor descriptor family to use for comparison
+   * @return HTTP response containing the similarity search result
+   */
   @GetMapping(value = "/images/{id}/similar", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<?> getSimilarImages(
       @PathVariable("id") long id,
       @RequestParam(value = "number", defaultValue = "10") int number,
       @RequestParam("descriptor") String descriptor) {
 
-    // 1. Check if image exists (Error 404)
+    // 1. Check that the source image exists.
     if (imageDao.retrieve(id).isEmpty()) {
       return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
     }
 
-    // 2. Check if descriptor is valid (Error 400)
+    // 2. Check that the descriptor type is supported.
     List<String> validDescriptors = List.of("rgb", "hsv", "gradient");
     if (!validDescriptors.contains(descriptor.toLowerCase())) {
       return ResponseEntity.status(HttpStatus.BAD_REQUEST)
           .body(Map.of("error", "Invalid descriptor. Accepted values: rgb, hsv, gradient."));
     }
 
-    // 3. Retrieve and return the list
+    // 3. Retrieve and return the list of similar images.
     List<Map<String, Object>> similar = imageService.searchSimilarImages(id, descriptor, number);
     return ResponseEntity.ok(similar);
   }
@@ -207,14 +276,19 @@ public class ImageController {
   public record ImageSearchRequest(
       String name, String format, Integer width, Integer height, List<String> keywords) {}
 
+  /**
+   * Searches image identifiers using a JSON request body instead of query parameters.
+   *
+   * @param request request payload containing the search criteria
+   * @return HTTP response containing matching image identifiers
+   */
   @GetMapping(
       value = "/images/search",
       consumes = MediaType.APPLICATION_JSON_VALUE,
       produces = MediaType.APPLICATION_JSON_VALUE)
   @ResponseBody
   public ResponseEntity<?> searchImagesByBody(@RequestBody ImageSearchRequest request) {
-
-    // With a record, we access variables like this: request.name() (without the "get")
+    // Record fields are accessed with request.name(), request.format(), and so on.
     List<Long> results =
         imageDao.search(
             request.name(),

@@ -1,36 +1,78 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import { useRouter } from 'vue-router';
+import axios from 'axios';
 
+const router = useRouter();
 
-
-
-// Form data
+// --- Form fields ---
 const username = ref('');
 const email = ref('');
 const password = ref('');
 const confirmPassword = ref('');
-const errorMessage = ref('');
 
-const handleRegister = async () => {
-  // Basic validation
+// --- UI state ---
+const errorMessage = ref('');
+const isSubmitting = ref(false);
+
+// --- Client-side validation before hitting the server ---
+const validate = (): boolean => {
   if (!username.value || !email.value || !password.value || !confirmPassword.value) {
-    errorMessage.value = "All fields are required.";
-    return;
+    errorMessage.value = 'All fields are required.';
+    return false;
   }
 
   if (password.value !== confirmPassword.value) {
-    errorMessage.value = "Passwords do not match.";
-    return;
+    errorMessage.value = 'Passwords do not match.';
+    return false;
   }
 
+  // Basic email format sanity check
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(email.value)) {
+    errorMessage.value = 'Please enter a valid email address.';
+    return false;
+  }
+
+  return true;
+};
+
+const handleRegister = async () => {
+  errorMessage.value = '';
+
+  // Abort early if client-side validation fails (avoids an unnecessary request)
+  if (!validate()) return;
+
+  isSubmitting.value = true;
+
   try {
-    // Logic to call your backend API (POST /register or similar)
-    console.log("Registering user:", username.value);
-    
-    // On success, redirect to login
-    // router.push('/login');
-  } catch (error) {
-    errorMessage.value = "An error occurred during registration. Try again.";
+    // POST /register — the server expects username, email and password.
+    // A 201 Created response means the account was successfully created.
+    await axios.post('/register', {
+      username: username.value,
+      email: email.value,
+      password: password.value,
+    });
+
+    // Account created — redirect the user to the login page.
+    router.push('/login');
+
+  } catch (error: any) {
+    // Map HTTP status codes returned by the server to user-friendly messages.
+    const status = error.response?.status;
+
+    if (status === 400) {
+      // The server rejected the payload (missing or malformed fields).
+      errorMessage.value = 'Invalid or incomplete information. Please check your inputs.';
+    } else if (status === 409) {
+      // A user already exists with the same username or email.
+      errorMessage.value = 'An account already exists with this username or email.';
+    } else {
+      // Unexpected error (network issue, 5xx, etc.).
+      errorMessage.value = 'An unexpected error occurred. Please try again later.';
+    }
+  } finally {
+    isSubmitting.value = false;
   }
 };
 </script>
@@ -44,51 +86,58 @@ const handleRegister = async () => {
       <form @submit.prevent="handleRegister">
         <div class="form-group">
           <label for="username">Username</label>
-          <input 
+          <input
             id="username"
-            v-model="username" 
-            type="text" 
+            v-model="username"
+            type="text"
             placeholder="Choose a username"
+            :disabled="isSubmitting"
             required
           />
         </div>
 
         <div class="form-group">
           <label for="email">Email Address</label>
-          <input 
+          <input
             id="email"
-            v-model="email" 
-            type="email" 
+            v-model="email"
+            type="email"
             placeholder="your@email.com"
+            :disabled="isSubmitting"
             required
           />
         </div>
 
         <div class="form-group">
           <label for="password">Password</label>
-          <input 
+          <input
             id="password"
-            v-model="password" 
-            type="password" 
+            v-model="password"
+            type="password"
             placeholder="Create a strong password"
+            :disabled="isSubmitting"
             required
           />
         </div>
 
         <div class="form-group">
           <label for="confirmPassword">Confirm Password</label>
-          <input 
+          <input
             id="confirmPassword"
-            v-model="confirmPassword" 
-            type="password" 
+            v-model="confirmPassword"
+            type="password"
             placeholder="Repeat your password"
+            :disabled="isSubmitting"
             required
           />
         </div>
 
-        <p v-if="errorMessage" class="error-text">{{ errorMessage }}</p>
+        <!-- Error message shown for both client-side and server-side failures -->
+        <p v-if="errorMessage" class="error-text" role="alert">{{ errorMessage }}</p>
 
-        <button type="submit" class="register-btn">Create Account</button>
+        <button type="submit" class="register-btn" :disabled="isSubmitting">
+          {{ isSubmitting ? 'Creating account…' : 'Create Account' }}
+        </button>
       </form>
 
       <div class="login-section">
@@ -104,7 +153,7 @@ const handleRegister = async () => {
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 90vh; /* Slightly taller to accommodate more fields */
+  min-height: 90vh;
   padding: 20px;
 }
 
@@ -151,11 +200,18 @@ input {
   background: #1f2937;
   color: white;
   box-sizing: border-box;
+  transition: border-color 0.2s, opacity 0.2s;
 }
 
 input:focus {
   outline: none;
   border-color: #646cff;
+}
+
+/* Dim inputs while the request is in flight */
+input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .error-text {
@@ -174,12 +230,18 @@ input:focus {
   border-radius: 6px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background 0.2s, opacity 0.2s;
   margin-top: 10px;
 }
 
-.register-btn:hover {
+.register-btn:hover:not(:disabled) {
   background-color: #535bf2;
+}
+
+/* Visually indicate the button is busy */
+.register-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .login-section {
@@ -204,10 +266,10 @@ input:focus {
 }
 
 @media (max-width: 480px) {
-  .login-card, .register-card {
-    padding: 25px 20px; /* Reduce inner spacing */
+  .register-card {
+    padding: 25px 20px;
   }
-  
+
   .form-group {
     margin-bottom: 15px;
   }

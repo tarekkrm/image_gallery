@@ -1,0 +1,79 @@
+package pdl.backend;
+
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+@Service
+public class UserService {
+
+  private final UserDao userDao;
+
+  // BCrypt is the standard choice: it is slow by design and embeds the salt.
+  private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+
+  /**
+   * Creates the service with its DAO dependency.
+   *
+   * @param userDao DAO used to persist user accounts
+   */
+  public UserService(UserDao userDao) {
+    this.userDao = userDao;
+  }
+
+  /**
+   * Registers a new user account after validating inputs and checking for conflicts.
+   *
+   * <p>Validation order:
+   *
+   * <ol>
+   *   <li>Fields must not be null or blank → 400 Bad Request
+   *   <li>Email must follow a basic format → 400 Bad Request
+   *   <li>Username or email already taken → 409 Conflict
+   * </ol>
+   *
+   * @param username desired username
+   * @param email user's email address
+   * @param password plaintext password (will be hashed before storage)
+   * @throws IllegalArgumentException if any field is missing or malformed (→ 400)
+   * @throws ConflictException if the username or email is already registered (→ 409)
+   */
+  public void register(String username, String email, String password) {
+
+    // --- 400: validate that no required field is missing or blank ---
+    if (username == null
+        || username.isBlank()
+        || email == null
+        || email.isBlank()
+        || password == null
+        || password.isBlank()) {
+      throw new IllegalArgumentException("All fields (username, email, password) are required.");
+    }
+
+    // --- 400: basic email format check ---
+    if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+      throw new IllegalArgumentException("Invalid email address format.");
+    }
+
+    // --- 409: reject duplicate username or email before attempting an INSERT ---
+    if (userDao.existsByUsernameOrEmail(username, email)) {
+      throw new ConflictException(
+          "An account already exists with username '" + username + "' or email '" + email + "'.");
+    }
+
+    // Hash the password — the raw value is never stored.
+    String hashed = passwordEncoder.encode(password);
+
+    userDao.create(new User(username, email, hashed));
+  }
+
+  /**
+   * Sentinel exception used to signal a 409 Conflict to the controller layer. Kept as a static
+   * inner class so no extra file is needed.
+   */
+  public static class ConflictException extends RuntimeException {
+    public ConflictException(String message) {
+      super(message);
+    }
+  }
+}

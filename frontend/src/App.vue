@@ -1,5 +1,16 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import { RouterLink, RouterView } from "vue-router";
+
+const isMenuOpen = ref(false);
+
+const toggleMenu = () => {
+  isMenuOpen.value = !isMenuOpen.value;
+};
+
+const closeMenu = () => {
+  isMenuOpen.value = false;
+};
 </script>
 
 <template>
@@ -9,13 +20,14 @@ import { RouterLink, RouterView } from "vue-router";
         <RouterLink to="/" class="logo">
           <span class="logo-icon">📸</span> L1E Manager
         </RouterLink>
-
-        <nav class="nav-links">
-          <RouterLink to="/" class="nav-item"> Home </RouterLink>
-          <RouterLink to="/gallery" class="nav-item"> gallery </RouterLink>
-          <RouterLink to="/upload" class="nav-item"> Upload </RouterLink>
-          <RouterLink to="/login" class="nav-item"> Login </RouterLink>
-
+        <button class="menu-toggle" @click="toggleMenu" :aria-expanded="isMenuOpen" aria-label="Toggle menu">
+          {{ isMenuOpen ? '✕' : '☰' }}
+        </button>
+        <nav class="nav-links" :class="{ 'is-open': isMenuOpen }">
+          <RouterLink to="/" class="nav-item" @click="closeMenu">🏠 Home</RouterLink>
+          <RouterLink to="/gallery" class="nav-item" @click="closeMenu">🖼 Gallery</RouterLink>
+          <RouterLink to="/upload" class="nav-item" @click="closeMenu">⬆ Upload</RouterLink>
+          <RouterLink to="/login" class="nav-item" @click="closeMenu">👤 Login</RouterLink>
         </nav>
       </div>
     </header>
@@ -41,7 +53,7 @@ import { RouterLink, RouterView } from "vue-router";
   min-height: 100vh;
 }
 
-/* --- Navbar Style --- */
+/* --- Navbar --- */
 .navbar {
   background-color: var(--card-bg);
   border-bottom: 1px solid var(--border-color);
@@ -49,7 +61,7 @@ import { RouterLink, RouterView } from "vue-router";
   top: 0;
   z-index: 1000;
   padding: 0.5rem 1rem;
-  backdrop-filter: blur(8px); /* Small modern blur effect */
+  backdrop-filter: blur(8px);
 }
 
 .nav-container {
@@ -92,7 +104,6 @@ import { RouterLink, RouterView } from "vue-router";
   background-color: rgba(100, 108, 255, 0.1);
 }
 
-/* --- Active state to not get lost --- */
 .router-link-active.nav-item {
   opacity: 1;
   color: var(--primary-color);
@@ -100,7 +111,7 @@ import { RouterLink, RouterView } from "vue-router";
   font-weight: 600;
 }
 
-/* --- Contenu principal --- */
+/* --- Main content --- */
 .main-content {
   flex: 1;
   width: 100%;
@@ -117,7 +128,7 @@ import { RouterLink, RouterView } from "vue-router";
   border-top: 1px solid var(--border-color);
 }
 
-/* --- Transition animation between pages --- */
+/* --- Page transitions --- */
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity 0.2s ease;
@@ -126,5 +137,87 @@ import { RouterLink, RouterView } from "vue-router";
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
+}
+
+/* --- Hamburger toggle button (desktop: hidden) --- */
+.menu-toggle {
+  display: none;
+  background: #6366f1;
+  border: none;
+  color: #ffffff;
+  font-size: 1.25rem;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.15s ease;
+  line-height: 1;
+}
+
+.menu-toggle:hover {
+  background-color: #4f46e5;
+}
+
+.menu-toggle:active {
+  transform: scale(0.95);
+}
+
+/* --- Mobile styles --- */
+@media (max-width: 768px) {
+  .menu-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .nav-links {
+    display: none;
+    flex-direction: column;
+    position: absolute;
+    top: 61px; /* flush under the sticky navbar border */
+    left: 0;
+    width: 100%;
+    /* Deep navy background — high contrast, not harsh */
+    background-color: #0f172a;
+    border-bottom: 2px solid #6366f1;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    padding: 0;
+    gap: 0;
+  }
+
+  .nav-links.is-open {
+    display: flex;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 15px 20px;
+    border-radius: 0;
+    color: #94a3b8; /* slate-400: readable, not glaring */
+    opacity: 1;
+    font-size: 0.95rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .nav-item:last-child {
+    border-bottom: none;
+  }
+
+  .nav-item:hover {
+    background-color: rgba(99, 102, 241, 0.12);
+    color: #c7d2fe; /* indigo-200: soft highlight */
+  }
+
+  /* Active link: left accent bar + tinted background */
+  .router-link-active.nav-item {
+    background-color: rgba(99, 102, 241, 0.18);
+    color: #a5b4fc; /* indigo-300 */
+    border-left: 3px solid #6366f1;
+    padding-left: 17px; /* compensate for border width */
+    font-weight: 600;
+  }
 }
 </style>

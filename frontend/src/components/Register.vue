@@ -202,4 +202,14 @@ input:focus {
 .login-link:hover {
   text-decoration: underline;
 }
+
+@media (max-width: 480px) {
+  .login-card, .register-card {
+    padding: 25px 20px; /* Reduce inner spacing */
+  }
+  
+  .form-group {
+    margin-bottom: 15px;
+  }
+}
 </style>

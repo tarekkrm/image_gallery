@@ -751,4 +751,33 @@ onMounted(() => {
     flex-direction: column;
   }
 }
+
+@media (max-width: 768px) {
+  /* Put the search actions in a column on mobile */
+  .search-actions {
+    flex-direction: column;
+    width: 100%;
+  }
+  
+  .btn-search, .btn-reset {
+    width: 100%;
+    margin-bottom: 10px;
+  }
+
+  /* Reduce the size of the detailed image so it doesn't take up the whole screen */
+  .image-focus img {
+    max-height: 50vh; 
+  }
+
+  /* Stack the sidebar below the image */
+  .main-detail-content {
+    flex-direction: column;
+  }
+
+  .side-panel {
+    position: static; /* Deactivate the "sticky" effect on mobile */
+    width: 100%;
+    padding: 15px;
+  }
+}
 </style>

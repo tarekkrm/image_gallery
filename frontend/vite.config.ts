@@ -10,6 +10,10 @@ export default defineConfig({
       '^/images': {
         target: 'http://localhost:8080' // Spring boot backend address
       },
+      '^/register': 'http://localhost:8080',
+      '^/login': {
+        target: 'http://localhost:8080'
+      },
       '^/keywords': {    
     target: 'http://localhost:8080'
       }

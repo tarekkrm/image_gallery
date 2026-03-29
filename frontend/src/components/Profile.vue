@@ -202,4 +202,14 @@ button {
 .logout-btn:hover {
   background: #ef4444;
 }
+
+@media (max-width: 480px) {
+  .profile-card {
+    padding: 20px; /* Reduce inner spacing */
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr; /* Stack statistics vertically */
+  }
+}
 </style>

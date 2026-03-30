@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import axios from 'axios';
 
@@ -11,9 +11,63 @@ const email = ref('');
 const password = ref('');
 const confirmPassword = ref('');
 
+interface StrengthLevel {
+  label: string;
+  color: string;
+  width: string;
+}
 // --- UI state ---
 const errorMessage = ref('');
 const isSubmitting = ref(false);
+
+/**
+ * Individual criteria status.
+ */
+const passwordRequirements = computed(() => {
+  const p = password.value;
+  return [
+    { label: '12+ characters', met: p.length >= 12 },
+    { label: 'Uppercase letter', met: /[A-Z]/.test(p) },
+    { label: 'Number', met: /[0-9]/.test(p) },
+    { label: 'Special character', met: /[^A-Za-z0-9]/.test(p) }
+  ];
+});
+
+/**
+ * Calculates a strength score from 0 to 4 based on security criteria.
+ */
+
+ const passwordStrength = computed(() => {return passwordRequirements.value.filter(req => req.met).length;
+});
+// --- UI state for password visibility ---
+const showPassword = ref(false);
+const showConfirmPassword = ref(false);
+
+const togglePassword = () => {
+  showPassword.value = !showPassword.value;
+};
+
+const toggleConfirmPassword = () => {
+  showConfirmPassword.value = !showConfirmPassword.value;
+};
+/**
+ * Returns a label and color class based on the score.
+ */
+const strengthMeta = computed<StrengthLevel>(() => {
+  const defaultLevel: StrengthLevel = { label: 'Too short', color: 'bg-danger', width: '20%' };
+
+  const scores: StrengthLevel[] = [
+    defaultLevel,                                               // Score 0
+    { label: 'Weak', color: 'bg-danger', width: '25%' },        // Score 1
+    { label: 'Fair', color: 'bg-warning', width: '50%' },       // Score 2
+    { label: 'Good', color: 'bg-warning', width: '75%' },       // Score 3
+    { label: 'Strong', color: 'bg-success', width: '100%' }     // Score 4
+  ];
+
+  // Use nullish coalescing to ensure a StrengthLevel is ALWAYS returned
+  return scores[passwordStrength.value] ?? defaultLevel;
+});
+
 
 /**
  * Validates the registration form locally before sending it to the backend.
@@ -35,6 +89,10 @@ const validate = (): boolean => {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(email.value)) {
     errorMessage.value = 'Please enter a valid email address.';
+    return false;
+  }
+  if (passwordStrength.value < 3) {
+    errorMessage.value = 'Your password is too weak. Please follow the security guidelines.';
     return false;
   }
 
@@ -117,29 +175,59 @@ const handleRegister = async () => {
 
         <div class="form-group">
           <label for="password">Password</label>
-          <input
-            id="password"
-            v-model="password"
-            type="password"
-            placeholder="Create a strong password"
-            :disabled="isSubmitting"
-            required
-          />
+          <div class="input-container">
+            <input
+              id="password"
+              v-model="password"
+              :type="showPassword ? 'text' : 'password'"
+              placeholder="Create a strong password"
+              :disabled="isSubmitting"
+              required
+            />
+            <button type="button" class="toggle-btn" @click="togglePassword">
+              {{ showPassword ? '👁️' : '🙈' }}
+            </button>
+          </div>
+          
+          <div v-if="password" class="strength-meter">
+            <div class="meter-bar">
+              <div 
+                class="meter-progress" 
+                :class="strengthMeta.color"
+                :style="{ width: strengthMeta.width }"
+              ></div>
+            </div>
+            <span class="meter-label">{{ strengthMeta.label }}</span>
+              <div class="password-checklist">
+                <div 
+                  v-for="req in passwordRequirements" 
+                  :key="req.label"
+                  :class="['requirement', { 'is-met': req.met }]"
+                >
+                <span class="bullet">{{ req.met ? '●' : '○' }}</span>
+                  {{ req.label }}
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="form-group">
           <label for="confirmPassword">Confirm Password</label>
-          <input
-            id="confirmPassword"
-            v-model="confirmPassword"
-            type="password"
-            placeholder="Repeat your password"
-            :disabled="isSubmitting"
-            required
-          />
+          <div class="input-container">
+            <input
+              id="confirmPassword"
+              v-model="confirmPassword"
+              :type="showConfirmPassword ? 'text' : 'password'"
+              placeholder="Repeat your password"
+              :disabled="isSubmitting"
+              required
+            />
+            <button type="button" class="toggle-btn" @click="toggleConfirmPassword">
+              {{ showConfirmPassword ? '👁️' : '🙈' }}
+            </button>
+          </div>
         </div>
 
-        <!-- Error message shown for both client-side and server-side failures -->
         <p v-if="errorMessage" class="error-text" role="alert">{{ errorMessage }}</p>
 
         <button type="submit" class="register-btn" :disabled="isSubmitting">
@@ -280,5 +368,87 @@ input:disabled {
   .form-group {
     margin-bottom: 15px;
   }
+}
+.strength-meter {
+  margin-top: 8px;
+}
+
+.meter-bar {
+  height: 4px;
+  background: #374151; /* Dark background for the empty bar */
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.meter-progress {
+  height: 100%;
+  transition: width 0.3s ease, background-color 0.3s ease;
+}
+
+.meter-label {
+  display: block;
+  font-size: 0.75em;
+  margin-top: 4px;
+  text-align: right;
+  color: #9ca3af;
+}
+
+/* Color states */
+.bg-danger { background-color: #ef4444; }  /* Red */
+.bg-warning { background-color: #f59e0b; } /* Orange/Yellow */
+.bg-success { background-color: #10b981; } /* Green */
+
+.input-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input-container input {
+  padding-right: 45px; /* On laisse de la place pour l'icône à droite */
+}
+
+.toggle-btn {
+  position: absolute;
+  right: 12px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 1.2em;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #9ca3af;
+  transition: transform 0.1s ease;
+}
+
+.toggle-btn:hover {
+  transform: scale(1.1);
+}
+
+.toggle-btn:focus {
+  outline: none;
+}
+
+.password-checklist {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: 1fr 1fr; /* Affiche sur deux colonnes pour gagner de la place */
+  gap: 8px;
+}
+
+.requirement {
+  font-size: 0.7em;
+  color: #9ca3af; /* Gris si non rempli */
+  transition: color 0.3s ease;
+}
+
+.requirement.is-met {
+  color: #10b981; /* Vert quand c'est OK */
+}
+
+.bullet {
+  margin-right: 4px;
 }
 </style>

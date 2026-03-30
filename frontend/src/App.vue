@@ -1,16 +1,43 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted, ref } from "vue";
+import { useRouter } from "vue-router";
 import { RouterLink, RouterView } from "vue-router";
+import { currentUser, isAuthenticated, logoutCurrentUser, restoreSessionUser } from "./auth";
 
 const isMenuOpen = ref(false);
+const router = useRouter();
 
+/**
+ * Toggles the mobile navigation menu open state.
+ */
 const toggleMenu = () => {
   isMenuOpen.value = !isMenuOpen.value;
 };
 
+/**
+ * Closes the mobile navigation menu.
+ */
 const closeMenu = () => {
   isMenuOpen.value = false;
 };
+
+/**
+ * Signs the current user out and redirects them to the login page.
+ */
+const handleLogout = async () => {
+  await logoutCurrentUser();
+  closeMenu();
+  await router.push("/login");
+};
+
+/**
+ * Restores the current backend session when the root application mounts.
+ */
+const restoreCurrentSession = () => {
+  void restoreSessionUser();
+};
+
+onMounted(restoreCurrentSession);
 </script>
 
 <template>
@@ -26,8 +53,31 @@ const closeMenu = () => {
         <nav class="nav-links" :class="{ 'is-open': isMenuOpen }">
           <RouterLink to="/" class="nav-item" @click="closeMenu">🏠 Home</RouterLink>
           <RouterLink to="/gallery" class="nav-item" @click="closeMenu">🖼 Gallery</RouterLink>
-          <RouterLink to="/upload" class="nav-item" @click="closeMenu">⬆ Upload</RouterLink>
-          <RouterLink to="/login" class="nav-item" @click="closeMenu">👤 Login</RouterLink>
+          <RouterLink
+            v-if="isAuthenticated"
+            to="/upload"
+            class="nav-item"
+            @click="closeMenu"
+          >
+            ⬆ Upload
+          </RouterLink>
+          <RouterLink
+            v-if="isAuthenticated"
+            to="/profile"
+            class="nav-item"
+            @click="closeMenu"
+          >
+            👤 {{ currentUser?.username }}
+          </RouterLink>
+          <RouterLink v-else to="/login" class="nav-item" @click="closeMenu">👤 Login</RouterLink>
+          <button
+            v-if="isAuthenticated"
+            type="button"
+            class="nav-item nav-button"
+            @click="handleLogout"
+          >
+            Sign Out
+          </button>
         </nav>
       </div>
     </header>
@@ -97,6 +147,12 @@ const closeMenu = () => {
   padding: 0.5rem 1rem;
   border-radius: 8px;
   transition: all 0.3s ease;
+}
+
+.nav-button {
+  background: none;
+  border: none;
+  font: inherit;
 }
 
 .nav-item:hover {

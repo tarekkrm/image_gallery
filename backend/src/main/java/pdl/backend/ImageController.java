@@ -3,6 +3,7 @@ package pdl.backend;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +24,12 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+/**
+ * Exposes the REST endpoints used to read, upload, search, and manage stored images.
+ *
+ * <p>The controller focuses on HTTP concerns and delegates storage, descriptors, and session
+ * validation to the dedicated backend services.
+ */
 @RestController
 public class ImageController {
 
@@ -31,16 +38,20 @@ public class ImageController {
   private final ImageDao imageDao;
 
   private final ImageService imageService;
+  private final SessionService sessionService;
 
   /**
    * Creates the controller with its DAO and service dependencies.
    *
    * @param imageDao DAO used to retrieve and mutate stored images
    * @param imageService service responsible for image-related business logic
+   * @param sessionService service responsible for resolving the authenticated user
    */
-  public ImageController(ImageDao imageDao, ImageService imageService) {
+  public ImageController(
+      ImageDao imageDao, ImageService imageService, SessionService sessionService) {
     this.imageDao = imageDao;
     this.imageService = imageService;
+    this.sessionService = sessionService;
   }
 
   /**
@@ -64,10 +75,16 @@ public class ImageController {
    * Deletes an image resource and its stored file.
    *
    * @param id identifier of the image to delete
+   * @param request current servlet request used to validate the session
    * @return HTTP response indicating whether the deletion succeeded
    */
   @RequestMapping(value = "/images/{id}", method = RequestMethod.DELETE)
-  public ResponseEntity<?> deleteImage(@PathVariable long id) {
+  public ResponseEntity<?> deleteImage(@PathVariable long id, HttpServletRequest request) {
+    ResponseEntity<?> unauthorizedResponse = requireAuthenticatedUser(request);
+    if (unauthorizedResponse != null) {
+      return unauthorizedResponse;
+    }
+
     Optional<Image> img = imageDao.retrieve(id);
     if (img.isEmpty()) {
       return new ResponseEntity<>(HttpStatus.NOT_FOUND);
@@ -82,12 +99,21 @@ public class ImageController {
    *
    * @param file uploaded multipart file
    * @param redirectAttributes unused redirect attributes provided by Spring MVC
+   * @param request current servlet request used to validate the session
    * @return HTTP response describing the upload result
    * @throws IOException if Spring cannot read the uploaded file content
    */
   @RequestMapping(value = "/images", method = RequestMethod.POST)
   public ResponseEntity<?> addImage(
-      @RequestParam MultipartFile file, RedirectAttributes redirectAttributes) throws IOException {
+      @RequestParam MultipartFile file,
+      RedirectAttributes redirectAttributes,
+      HttpServletRequest request)
+      throws IOException {
+    ResponseEntity<?> unauthorizedResponse = requireAuthenticatedUser(request);
+    if (unauthorizedResponse != null) {
+      return unauthorizedResponse;
+    }
+
     if (file.isEmpty()) {
       return ResponseEntity.badRequest().body("Empty file");
     }
@@ -112,10 +138,17 @@ public class ImageController {
    *
    * @param id identifier of the target image
    * @param tag keyword to add
+   * @param request current servlet request used to validate the session
    * @return HTTP response indicating the outcome of the update
    */
   @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.PUT)
-  public ResponseEntity<?> addKeyword(@PathVariable long id, @RequestParam String tag) {
+  public ResponseEntity<?> addKeyword(
+      @PathVariable long id, @RequestParam String tag, HttpServletRequest request) {
+    ResponseEntity<?> unauthorizedResponse = requireAuthenticatedUser(request);
+    if (unauthorizedResponse != null) {
+      return unauthorizedResponse;
+    }
+
     if (imageDao.retrieve(id).isEmpty()) {
       return new ResponseEntity<>(HttpStatus.NOT_FOUND);
     }
@@ -136,10 +169,17 @@ public class ImageController {
    *
    * @param id identifier of the target image
    * @param tag keyword to delete
+   * @param request current servlet request used to validate the session
    * @return HTTP response indicating the outcome of the deletion
    */
   @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.DELETE)
-  public ResponseEntity<?> deleteKeyword(@PathVariable long id, @RequestParam String tag) {
+  public ResponseEntity<?> deleteKeyword(
+      @PathVariable long id, @RequestParam String tag, HttpServletRequest request) {
+    ResponseEntity<?> unauthorizedResponse = requireAuthenticatedUser(request);
+    if (unauthorizedResponse != null) {
+      return unauthorizedResponse;
+    }
+
     if (imageDao.retrieve(id).isEmpty()) {
       return new ResponseEntity<>(HttpStatus.NOT_FOUND);
     }
@@ -274,6 +314,15 @@ public class ImageController {
     return ResponseEntity.ok(similar);
   }
 
+  /**
+   * JSON payload used by the body-based image search endpoint.
+   *
+   * @param name optional image name fragment
+   * @param format optional MIME type filter
+   * @param width optional exact width filter
+   * @param height optional exact height filter
+   * @param keywords optional list of required keywords
+   */
   public record ImageSearchRequest(
       String name, String format, Integer width, Integer height, List<String> keywords) {}
 
@@ -305,5 +354,18 @@ public class ImageController {
     ArrayNode nodes = mapper.createArrayNode();
     results.forEach(nodes::add);
     return ResponseEntity.ok(nodes);
+  }
+
+  /**
+   * Ensures the current request is associated with an authenticated session.
+   *
+   * @param request current servlet request used to resolve the authenticated user
+   * @return {@code null} when authentication is valid, otherwise the HTTP 401 response to return
+   */
+  private ResponseEntity<?> requireAuthenticatedUser(HttpServletRequest request) {
+    if (sessionService.getAuthenticatedUser(request).isEmpty()) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Authentication required.");
+    }
+    return null;
   }
 }

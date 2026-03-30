@@ -1,5 +1,37 @@
-# Vue 3 + TypeScript + Vite
+# Frontend
 
-This template should help get you started developing with Vue 3 and TypeScript in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+Vue 3 + TypeScript + Vite frontend for the `l1e` image management application.
 
-Learn more about the recommended Project Setup and IDE Support in the [Vue Docs TypeScript Guide](https://vuejs.org/guide/typescript/overview.html#project-setup).
+## Scripts
+
+Install dependencies:
+
+```bash
+npm install
+```
+
+Start the Vite development server:
+
+```bash
+npm run dev
+```
+
+Build the production bundle:
+
+```bash
+npm run build
+```
+
+Preview the production bundle locally:
+
+```bash
+npm run preview
+```
+
+## Development Notes
+
+- The frontend expects the Spring Boot backend to be available on `http://localhost:8080`
+- Vite proxies the main API routes used by the application during development
+- Authentication is session-based and uses the backend endpoints `/login`, `/logout`, and `/session`
+
+For full project setup, backend configuration, and production run instructions, see the root [README](../README.md).

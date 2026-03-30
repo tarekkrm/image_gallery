@@ -5,6 +5,7 @@ import java.sql.Statement;
 import java.util.Optional;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -22,6 +23,9 @@ import org.springframework.stereotype.Repository;
 public class UserDao implements InitializingBean {
 
   @Autowired private JdbcTemplate jdbcTemplate;
+
+  @Value("${app.database.schema:public}")
+  private String databaseSchema;
 
   /**
    * Maps a {@code users} result-set row to a {@link User} record. Defined once and reused by all
@@ -49,8 +53,11 @@ public class UserDao implements InitializingBean {
    */
   @Override
   public void afterPropertiesSet() {
+    ensureSchemaExists();
     jdbcTemplate.execute(
-        "CREATE TABLE IF NOT EXISTS users ("
+        "CREATE TABLE IF NOT EXISTS "
+            + qualifiedTable("users")
+            + " ("
             + "id       BIGSERIAL    PRIMARY KEY, "
             + "username VARCHAR(255) NOT NULL UNIQUE, "
             + "email    VARCHAR(255) NOT NULL UNIQUE, "
@@ -72,7 +79,8 @@ public class UserDao implements InitializingBean {
    * @return generated identifier
    */
   public long create(User user) {
-    final String SQL = "INSERT INTO users (username, email, password) VALUES (?, ?, ?)";
+    final String SQL =
+        "INSERT INTO " + qualifiedTable("users") + " (username, email, password) VALUES (?, ?, ?)";
 
     KeyHolder keyHolder = new GeneratedKeyHolder();
 
@@ -100,7 +108,8 @@ public class UserDao implements InitializingBean {
    * @return an {@link Optional} containing the user, or empty when not found
    */
   public Optional<User> findById(long id) {
-    final String SQL = "SELECT id, username, email, password FROM users WHERE id = ?";
+    final String SQL =
+        "SELECT id, username, email, password FROM " + qualifiedTable("users") + " WHERE id = ?";
     try {
       return Optional.ofNullable(jdbcTemplate.queryForObject(SQL, USER_ROW_MAPPER, id));
     } catch (EmptyResultDataAccessException e) {
@@ -115,7 +124,10 @@ public class UserDao implements InitializingBean {
    * @return an {@link Optional} containing the user, or empty when not found
    */
   public Optional<User> findByUsername(String username) {
-    final String SQL = "SELECT id, username, email, password FROM users WHERE username = ?";
+    final String SQL =
+        "SELECT id, username, email, password FROM "
+            + qualifiedTable("users")
+            + " WHERE username = ?";
     try {
       return Optional.ofNullable(jdbcTemplate.queryForObject(SQL, USER_ROW_MAPPER, username));
     } catch (EmptyResultDataAccessException e) {
@@ -130,7 +142,8 @@ public class UserDao implements InitializingBean {
    * @return an {@link Optional} containing the user, or empty when not found
    */
   public Optional<User> findByEmail(String email) {
-    final String SQL = "SELECT id, username, email, password FROM users WHERE email = ?";
+    final String SQL =
+        "SELECT id, username, email, password FROM " + qualifiedTable("users") + " WHERE email = ?";
     try {
       return Optional.ofNullable(jdbcTemplate.queryForObject(SQL, USER_ROW_MAPPER, email));
     } catch (EmptyResultDataAccessException e) {
@@ -151,8 +164,37 @@ public class UserDao implements InitializingBean {
    * @return {@code true} if either value is already taken
    */
   public boolean existsByUsernameOrEmail(String username, String email) {
-    final String SQL = "SELECT COUNT(*) FROM users WHERE username = ? OR email = ?";
+    final String SQL =
+        "SELECT COUNT(*) FROM " + qualifiedTable("users") + " WHERE username = ? OR email = ?";
     Integer count = jdbcTemplate.queryForObject(SQL, Integer.class, username, email);
     return count != null && count > 0;
+  }
+
+  /** Creates the configured schema when tests point to a dedicated PostgreSQL namespace. */
+  private void ensureSchemaExists() {
+    if (!usesDefaultSchema()) {
+      jdbcTemplate.execute("CREATE SCHEMA IF NOT EXISTS " + databaseSchema);
+    }
+  }
+
+  /**
+   * Returns the fully qualified table name for the configured schema.
+   *
+   * @param tableName unqualified table name
+   * @return schema-qualified table name
+   */
+  private String qualifiedTable(String tableName) {
+    return usesDefaultSchema() ? tableName : databaseSchema + "." + tableName;
+  }
+
+  /**
+   * Indicates whether the DAO is using the default PostgreSQL {@code public} schema.
+   *
+   * @return {@code true} when no dedicated schema is configured
+   */
+  private boolean usesDefaultSchema() {
+    return databaseSchema == null
+        || databaseSchema.isBlank()
+        || databaseSchema.equalsIgnoreCase("public");
   }
 }

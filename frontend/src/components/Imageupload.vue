@@ -1,12 +1,20 @@
 <script setup lang="ts">
-import { ref } from "vue";
 import axios from "axios";
+import { ref } from "vue";
+import { useRouter } from "vue-router";
+import { uploadImage } from "../http-api";
+
+const router = useRouter();
 
 const file = ref<File | null>(null);
 const uploadMessage = ref("");
 const isLoading = ref(false);
 
-// Store the file currently selected by the user in the upload form.
+/**
+ * Stores the file selected by the user in the upload form state.
+ *
+ * @param event file input change event emitted by the browser
+ */
 const handleFileUpload = (event: Event) => {
   const target = event.target as HTMLInputElement;
   if (target.files && target.files.length > 0) {
@@ -17,7 +25,9 @@ const handleFileUpload = (event: Event) => {
   }
 };
 
-// Submit the selected file to the backend and reset the form on success.
+/**
+ * Uploads the currently selected file and resets the form state on success.
+ */
 const submitFile = async () => {
   if (!file.value) {
     console.log("Please select a file");
@@ -25,26 +35,24 @@ const submitFile = async () => {
   }
 
   isLoading.value = true;
+  uploadMessage.value = "";
 
   try {
-    const formData = new FormData();
-    formData.append("file", file.value);
-
-    await axios.post("/images", formData, {
-      headers: {
-        "Content-Type": "multipart/form-data",
-      },
-    });
-
+    await uploadImage(file.value);
     uploadMessage.value = "✓ Upload successful!";
     file.value = null;
     const fileInput = document.querySelector(
       'input[type="file"]',
     ) as HTMLInputElement;
     if (fileInput) fileInput.value = "";
-  } catch (error: any) {
-    uploadMessage.value = "✗ Erreur lors de l'upload";
-    console.error("Error:", error);
+  } catch (error: unknown) {
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      uploadMessage.value = "✗ Please sign in to upload images.";
+      await router.push("/login?redirect=/upload");
+    } else {
+      uploadMessage.value = "✗ Erreur lors de l'upload";
+      console.error("Error:", error);
+    }
   } finally {
     isLoading.value = false;
   }

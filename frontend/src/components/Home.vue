@@ -15,11 +15,19 @@ const selectedImage = computed(() =>
   images.value.find((img) => img.id === selectedId.value) ?? null
 );
 
+/**
+ * Marks an image as selected in the home page viewer.
+ *
+ * @param id identifier of the image to display
+ */
 const selectImage = (id: number) => {
   selectedId.value = id;
 };
 
-onMounted(async () => {
+/**
+ * Loads the image list displayed on the home page hero viewer.
+ */
+const loadHomeImages = async () => {
   try {
     const response = await axios.get("/images");
     if (response.status === 200) {
@@ -34,7 +42,9 @@ onMounted(async () => {
   } finally {
     isLoading.value = false;
   }
-});
+};
+
+onMounted(loadHomeImages);
 </script>
 
 <template>

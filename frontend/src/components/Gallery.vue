@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, watch, computed, onUnmounted } from "vue";
+import { ref, onMounted, watch, computed } from "vue";
 import {
   getAllImages,
   deleteImage,

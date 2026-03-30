@@ -4,9 +4,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +21,12 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
+/**
+ * Data-access layer responsible for persisting images, descriptors, and keywords.
+ *
+ * <p>The DAO keeps an in-memory cache for image payloads while delegating metadata and descriptor
+ * storage to the relational database.
+ */
 @Repository
 public class ImageDao implements Dao<Image>, InitializingBean {
 
@@ -26,6 +34,9 @@ public class ImageDao implements Dao<Image>, InitializingBean {
 
   @Value("${images.directory:images}")
   private String imagesDirPath;
+
+  @Value("${app.database.schema:public}")
+  private String databaseSchema;
 
   @Autowired private JdbcTemplate jdbcTemplate;
 
@@ -71,6 +82,58 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     return sb.toString();
   }
 
+  /** Parses the textual descriptor representation used in portable test databases. */
+  private float[] parseVector(String raw) {
+    if (raw == null || raw.isBlank() || raw.equals("[]")) {
+      return new float[0];
+    }
+
+    String normalized = raw.trim();
+    if (normalized.startsWith("[")) {
+      normalized = normalized.substring(1);
+    }
+    if (normalized.endsWith("]")) {
+      normalized = normalized.substring(0, normalized.length() - 1);
+    }
+    if (normalized.isBlank()) {
+      return new float[0];
+    }
+
+    String[] parts = normalized.split(",");
+    float[] values = new float[parts.length];
+    for (int i = 0; i < parts.length; i++) {
+      values[i] = Float.parseFloat(parts[i].trim());
+    }
+    return values;
+  }
+
+  /** Computes the Euclidean distance used by pgvector's {@code <->} operator. */
+  private double euclideanDistance(float[] left, float[] right) {
+    if (left.length != right.length) {
+      throw new IllegalArgumentException("Descriptor vectors must have the same size.");
+    }
+
+    double sum = 0.0;
+    for (int i = 0; i < left.length; i++) {
+      double delta = left[i] - right[i];
+      sum += delta * delta;
+    }
+    return Math.sqrt(sum);
+  }
+
+  /** Returns true when the current JDBC connection targets PostgreSQL. */
+  private boolean usesPostgreSql() {
+    Boolean postgres =
+        jdbcTemplate.execute(
+            (Connection connection) ->
+                connection
+                    .getMetaData()
+                    .getDatabaseProductName()
+                    .toLowerCase()
+                    .contains("postgresql"));
+    return Boolean.TRUE.equals(postgres);
+  }
+
   /**
    * Inserts an image and its descriptors into the database, then caches it in memory.
    *
@@ -88,7 +151,9 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         connection -> {
           PreparedStatement ps =
               connection.prepareStatement(
-                  "INSERT INTO images (name, type,width,height) VALUES (?, ?, ?, ?)",
+                  "INSERT INTO "
+                      + qualifiedTable("images")
+                      + " (name, type,width,height) VALUES (?, ?, ?, ?)",
                   Statement.RETURN_GENERATED_KEYS);
           ps.setString(1, img.getName());
           ps.setString(2, img.getType());
@@ -104,12 +169,25 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     // Retrieve the generated id from the database response.
     Long id = ((Number) keyHolder.getKeys().get("id")).longValue();
 
-    jdbcTemplate.update(
-        "INSERT INTO descriptors (img_id, rgb_hist, hsv_hist, gradient_hist) VALUES (?, ?::vector, ?::vector, ?::vector)",
-        id,
-        formatVector(rgb),
-        formatVector(hsv),
-        formatVector(grad));
+    if (usesPostgreSql()) {
+      jdbcTemplate.update(
+          "INSERT INTO "
+              + qualifiedTable("descriptors")
+              + " (img_id, rgb_hist, hsv_hist, gradient_hist) VALUES (?, ?::vector, ?::vector, ?::vector)",
+          id,
+          formatVector(rgb),
+          formatVector(hsv),
+          formatVector(grad));
+    } else {
+      jdbcTemplate.update(
+          "INSERT INTO "
+              + qualifiedTable("descriptors")
+              + " (img_id, rgb_hist, hsv_hist, gradient_hist) VALUES (?, ?, ?, ?)",
+          id,
+          formatVector(rgb),
+          formatVector(hsv),
+          formatVector(grad));
+    }
 
     img.setId(id);
     images.put(id, img);
@@ -136,7 +214,9 @@ public class ImageDao implements Dao<Image>, InitializingBean {
    */
   public List<String> getKeywords(final long id) {
     return jdbcTemplate.queryForList(
-        "SELECT keyword FROM image_keywords WHERE image_id = ?", String.class, id);
+        "SELECT keyword FROM " + qualifiedTable("image_keywords") + " WHERE image_id = ?",
+        String.class,
+        id);
   }
 
   /**
@@ -154,7 +234,9 @@ public class ImageDao implements Dao<Image>, InitializingBean {
 
     // Insert into the database and ignore duplicates.
     jdbcTemplate.update(
-        "INSERT INTO image_keywords (image_id, keyword) VALUES (?, ?) ON CONFLICT DO NOTHING",
+        "INSERT INTO "
+            + qualifiedTable("image_keywords")
+            + " (image_id, keyword) VALUES (?, ?) ON CONFLICT DO NOTHING",
         id,
         keyword);
   }
@@ -170,7 +252,9 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     // Check that the keyword actually belongs to this image before deleting it.
     Integer count =
         jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM image_keywords WHERE image_id = ? AND keyword = ?",
+            "SELECT COUNT(*) FROM "
+                + qualifiedTable("image_keywords")
+                + " WHERE image_id = ? AND keyword = ?",
             Integer.class,
             id,
             keyword);
@@ -178,7 +262,9 @@ public class ImageDao implements Dao<Image>, InitializingBean {
       throw new IllegalArgumentException("Keyword '" + keyword + "' not found for image " + id);
     }
     jdbcTemplate.update(
-        "DELETE FROM image_keywords WHERE image_id = ? AND keyword = ?", id, keyword);
+        "DELETE FROM " + qualifiedTable("image_keywords") + " WHERE image_id = ? AND keyword = ?",
+        id,
+        keyword);
   }
 
   /**
@@ -188,7 +274,8 @@ public class ImageDao implements Dao<Image>, InitializingBean {
    */
   @Override
   public void delete(final Image img) {
-    this.jdbcTemplate.update("DELETE FROM images WHERE id = ?", img.getId());
+    this.jdbcTemplate.update(
+        "DELETE FROM " + qualifiedTable("images") + " WHERE id = ?", img.getId());
 
     // Use the actual stored file name when removing the image from disk.
     Path filepath = Paths.get(imagesDirPath).resolve(img.getName());
@@ -207,7 +294,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
    */
   public List<String> retrieveAllKeywords() {
     return jdbcTemplate.queryForList(
-        "SELECT DISTINCT keyword FROM image_keywords",
+        "SELECT DISTINCT keyword FROM " + qualifiedTable("image_keywords"),
         String.class); // DISTINCT avoids duplicates shared by multiple images.
   }
 
@@ -229,18 +316,58 @@ public class ImageDao implements Dao<Image>, InitializingBean {
           default -> throw new IllegalArgumentException("Unknown descriptor: " + descriptorType);
         };
 
+    if (!usesPostgreSql()) {
+      String targetDescriptor =
+          jdbcTemplate.queryForObject(
+              "SELECT "
+                  + columnName
+                  + " FROM "
+                  + qualifiedTable("descriptors")
+                  + " WHERE img_id = ?",
+              String.class,
+              targetImageId);
+
+      if (targetDescriptor == null) {
+        return List.of();
+      }
+
+      float[] targetVector = parseVector(targetDescriptor);
+
+      return jdbcTemplate
+          .query(
+              "SELECT img_id, "
+                  + columnName
+                  + " FROM "
+                  + qualifiedTable("descriptors")
+                  + " WHERE img_id != ?",
+              (rs, rowNum) -> {
+                Map<String, Object> result = new HashMap<>();
+                result.put("id", rs.getLong("img_id"));
+                result.put(
+                    "score",
+                    euclideanDistance(targetVector, parseVector(rs.getString(columnName))));
+                return result;
+              },
+              targetImageId)
+          .stream()
+          .sorted(
+              Comparator.comparingDouble(result -> ((Number) result.get("score")).doubleValue()))
+          .limit(limit)
+          .toList();
+    }
+
     // The <-> operator is provided by pgvector and computes Euclidean distance.
     String sql =
         String.format(
             """
         SELECT img_id,
-               (%s <-> (SELECT %s FROM descriptors WHERE img_id = ?)) AS score
-        FROM descriptors
+               (%s <-> (SELECT %s FROM %s WHERE img_id = ?)) AS score
+        FROM %s
         WHERE img_id != ?
         ORDER BY score ASC
         LIMIT ?
         """,
-            columnName, columnName);
+            columnName, columnName, qualifiedTable("descriptors"), qualifiedTable("descriptors"));
 
     return jdbcTemplate.query(
         sql,
@@ -284,11 +411,14 @@ public class ImageDao implements Dao<Image>, InitializingBean {
    */
   public List<Long> search(
       String name, String format, Integer width, Integer height, List<String> keywords) {
-    StringBuilder sql = new StringBuilder("SELECT DISTINCT i.id FROM images i");
+    StringBuilder sql =
+        new StringBuilder("SELECT DISTINCT i.id FROM " + qualifiedTable("images") + " i");
     List<Object> params = new ArrayList<>();
 
     if (keywords != null && !keywords.isEmpty()) {
-      sql.append(" JOIN image_keywords k ON i.id = k.image_id");
+      sql.append(" JOIN ")
+          .append(qualifiedTable("image_keywords"))
+          .append(" k ON i.id = k.image_id");
     }
 
     sql.append(" WHERE 1=1");
@@ -324,34 +454,67 @@ public class ImageDao implements Dao<Image>, InitializingBean {
 
   /** Creates the database schema required for image storage and descriptors. */
   private void initializeDatabaseSchema() {
+    ensureSchemaExists();
+
     // Create the main images table when it does not exist yet.
     jdbcTemplate.execute(
-        "CREATE TABLE IF NOT EXISTS images ("
+        "CREATE TABLE IF NOT EXISTS "
+            + qualifiedTable("images")
+            + " ("
             + "id BIGSERIAL PRIMARY KEY, "
             + "name VARCHAR(255), "
             + "type VARCHAR(255),"
             + "width INT,"
             + "height INT)");
 
-    jdbcTemplate.execute("CREATE EXTENSION IF NOT EXISTS vector;");
-    jdbcTemplate.execute(
-        "CREATE TABLE IF NOT EXISTS descriptors ("
-            + "img_id BIGINT PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE, "
-            + "rgb_hist vector(512), "
-            + "hsv_hist vector(96), "
-            + "gradient_hist vector(256));");
+    if (usesPostgreSql()) {
+      jdbcTemplate.execute("CREATE EXTENSION IF NOT EXISTS vector;");
+      jdbcTemplate.execute(
+          "CREATE TABLE IF NOT EXISTS "
+              + qualifiedTable("descriptors")
+              + " ("
+              + "img_id BIGINT PRIMARY KEY REFERENCES "
+              + qualifiedTable("images")
+              + "(id) ON DELETE CASCADE, "
+              + "rgb_hist vector(512), "
+              + "hsv_hist vector(96), "
+              + "gradient_hist vector(256));");
+    } else {
+      jdbcTemplate.execute(
+          "CREATE TABLE IF NOT EXISTS "
+              + qualifiedTable("descriptors")
+              + " ("
+              + "img_id BIGINT PRIMARY KEY REFERENCES "
+              + qualifiedTable("images")
+              + "(id) ON DELETE CASCADE, "
+              + "rgb_hist CLOB, "
+              + "hsv_hist CLOB, "
+              + "gradient_hist CLOB);");
+    }
 
     // Create the table storing keyword associations.
     jdbcTemplate.execute(
-        "CREATE TABLE IF NOT EXISTS image_keywords ("
-            + "image_id bigint REFERENCES images(id), "
+        "CREATE TABLE IF NOT EXISTS "
+            + qualifiedTable("image_keywords")
+            + " ("
+            + "image_id bigint REFERENCES "
+            + qualifiedTable("images")
+            + "(id), "
             + "keyword varchar(255), "
             + "PRIMARY KEY (image_id, keyword))");
 
     // Reset the sequence when the table is empty to keep ids starting from 1.
-    Integer rowCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM images", Integer.class);
+    Integer rowCount =
+        jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM " + qualifiedTable("images"), Integer.class);
     if (rowCount != null && rowCount == 0) {
-      jdbcTemplate.execute("ALTER SEQUENCE images_id_seq RESTART WITH 1");
+      if (usesPostgreSql()) {
+        jdbcTemplate.execute(
+            "ALTER SEQUENCE " + qualifiedSequence("images_id_seq") + " RESTART WITH 1");
+      } else {
+        jdbcTemplate.execute(
+            "ALTER TABLE " + qualifiedTable("images") + " ALTER COLUMN id RESTART WITH 1");
+      }
     }
   }
 
@@ -379,7 +542,9 @@ public class ImageDao implements Dao<Image>, InitializingBean {
   public boolean existsByName(String name) {
     Integer count =
         jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM images WHERE name = ?", Integer.class, name);
+            "SELECT COUNT(*) FROM " + qualifiedTable("images") + " WHERE name = ?",
+            Integer.class,
+            name);
     return count != null && count > 0;
   }
 
@@ -391,7 +556,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
   private void loadImagesIntoMemory(Path imagesDir) {
     // Rebuild the in-memory cache from the database and disk at startup.
     jdbcTemplate.query(
-        "SELECT id, name, type FROM images",
+        "SELECT id, name, type FROM " + qualifiedTable("images"),
         (rs, rowNum) -> {
           Long id = rs.getLong("id");
           String name = rs.getString("name");
@@ -414,5 +579,43 @@ public class ImageDao implements Dao<Image>, InitializingBean {
           images.put(id, img);
           return img;
         });
+  }
+
+  /** Creates the configured schema when tests point to a dedicated PostgreSQL namespace. */
+  private void ensureSchemaExists() {
+    if (usesPostgreSql() && !usesDefaultSchema()) {
+      jdbcTemplate.execute("CREATE SCHEMA IF NOT EXISTS " + databaseSchema);
+    }
+  }
+
+  /**
+   * Returns the fully qualified table name for the configured schema.
+   *
+   * @param tableName unqualified table name
+   * @return schema-qualified table name
+   */
+  private String qualifiedTable(String tableName) {
+    return usesDefaultSchema() ? tableName : databaseSchema + "." + tableName;
+  }
+
+  /**
+   * Returns the fully qualified sequence name for the configured schema.
+   *
+   * @param sequenceName unqualified sequence name
+   * @return schema-qualified sequence name
+   */
+  private String qualifiedSequence(String sequenceName) {
+    return usesDefaultSchema() ? sequenceName : databaseSchema + "." + sequenceName;
+  }
+
+  /**
+   * Indicates whether the DAO is using the default PostgreSQL {@code public} schema.
+   *
+   * @return {@code true} when no dedicated schema is configured
+   */
+  private boolean usesDefaultSchema() {
+    return databaseSchema == null
+        || databaseSchema.isBlank()
+        || databaseSchema.equalsIgnoreCase("public");
   }
 }

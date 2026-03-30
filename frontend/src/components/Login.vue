@@ -1,26 +1,46 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import axios from "axios";
+import { ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { setCurrentUser } from "../auth";
+import { loginUser } from "../http-api";
 
+const router = useRouter();
+const route = useRoute();
 
-// Form data
-const username = ref('');
-const password = ref('');
-const errorMessage = ref('');
+const username = ref("");
+const password = ref("");
+const errorMessage = ref("");
+const isSubmitting = ref(false);
 
+/**
+ * Submits the login form, persists the authenticated user locally, and redirects on success.
+ */
 const handleLogin = async () => {
   if (!username.value || !password.value) {
     errorMessage.value = "Please fill in all fields.";
     return;
   }
 
+  errorMessage.value = "";
+  isSubmitting.value = true;
+
   try {
-    // Logic to call your backend API
-    console.log("Attempting login for:", username.value);
-    
-    // On success, redirect to gallery
-    // router.push('/'); 
-  } catch (error) {
-    errorMessage.value = "Invalid credentials. Please try again.";
+    const user = await loginUser(username.value, password.value);
+    setCurrentUser(user);
+
+    const redirectTarget =
+      typeof route.query.redirect === "string" ? route.query.redirect : "/profile";
+    await router.push(redirectTarget);
+  } catch (error: unknown) {
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      errorMessage.value = "Invalid credentials. Please try again.";
+    } else {
+      errorMessage.value = "Unable to sign in right now.";
+      console.error("Login error:", error);
+    }
+  } finally {
+    isSubmitting.value = false;
   }
 };
 </script>
@@ -56,7 +76,9 @@ const handleLogin = async () => {
 
         <p v-if="errorMessage" class="error-text">{{ errorMessage }}</p>
 
-        <button type="submit" class="login-btn">Sign In</button>
+        <button type="submit" class="login-btn" :disabled="isSubmitting">
+          {{ isSubmitting ? "Signing in..." : "Sign In" }}
+        </button>
       </form>
 
       <div class="register-section">
@@ -148,6 +170,11 @@ input:focus {
 
 .login-btn:hover {
   background-color: #535bf2;
+}
+
+.login-btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
 }
 
 .register-section {

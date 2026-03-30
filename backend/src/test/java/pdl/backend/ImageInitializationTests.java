@@ -16,11 +16,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 
+/** Integration tests covering image cache initialization from the configured image directory. */
 @SpringBootTest
 public class ImageInitializationTests {
 
@@ -32,31 +34,45 @@ public class ImageInitializationTests {
 
   @Autowired private JdbcTemplate jdbcTemplate;
 
+  @Value("${app.database.schema:public}")
+  private String databaseSchema;
+
   @TempDir Path testImagesDir;
 
+  /**
+   * Prepares an isolated temporary images directory and cleans the backing tables.
+   *
+   * @throws Exception if the mocked startup sequence cannot be prepared
+   */
   @BeforeEach
   public void setUp() throws Exception {
     doNothing().when(databaseService).afterPropertiesSet();
 
     // Cleanup order matters: remove children rows before parent rows.
-    jdbcTemplate.update("DELETE FROM image_keywords");
-    jdbcTemplate.update("DELETE FROM descriptors");
-    jdbcTemplate.update("DELETE FROM images");
+    jdbcTemplate.update("DELETE FROM " + qualifiedTable("image_keywords"));
+    jdbcTemplate.update("DELETE FROM " + qualifiedTable("descriptors"));
+    jdbcTemplate.update("DELETE FROM " + qualifiedTable("images"));
 
     ReflectionTestUtils.setField(imageDao, "imagesDirPath", testImagesDir.toString());
   }
 
+  /** Cleans the image-related tables after each test to keep the suite isolated. */
   @AfterEach
   public void tearDown() {
     // Repeat the same cleanup order after each test to keep isolation stable.
-    jdbcTemplate.update("DELETE FROM image_keywords");
-    jdbcTemplate.update("DELETE FROM descriptors");
-    jdbcTemplate.update("DELETE FROM images");
+    jdbcTemplate.update("DELETE FROM " + qualifiedTable("image_keywords"));
+    jdbcTemplate.update("DELETE FROM " + qualifiedTable("descriptors"));
+    jdbcTemplate.update("DELETE FROM " + qualifiedTable("images"));
   }
 
   // Helpers -----------------------------------------------------------------
 
-  /** Creates a simple colored image file in the temporary images directory. */
+  /**
+   * Creates a simple colored image file in the temporary images directory.
+   *
+   * @param filename name of the test image file to create
+   * @throws IOException if the file cannot be written
+   */
   private void createTestImage(String filename) throws IOException {
     String fmt = filename.toLowerCase().endsWith(".png") ? "png" : "jpeg";
     BufferedImage img = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
@@ -69,20 +85,47 @@ public class ImageInitializationTests {
     Files.write(testImagesDir.resolve(filename), baos.toByteArray());
   }
 
-  /** Creates a non-image file so unsupported extensions can be tested explicitly. */
+  /**
+   * Creates a non-image file so unsupported extensions can be tested explicitly.
+   *
+   * @param filename name of the file to create
+   * @param content textual content to write into the file
+   * @throws IOException if the file cannot be written
+   */
   private void createNonImageFile(String filename, String content) throws IOException {
     Files.write(testImagesDir.resolve(filename), content.getBytes());
   }
 
-  /** Inserts an image record into the database and writes the matching file on disk. */
+  /**
+   * Inserts an image record into the database and writes the matching file on disk.
+   *
+   * @param filename file name to persist in both the database and temporary directory
+   * @throws IOException if the image file cannot be created
+   */
   private void insertImageInDb(String filename) throws IOException {
     createTestImage(filename);
     jdbcTemplate.update(
-        "INSERT INTO images (name, type, width, height) VALUES (?, ?, ?, ?)",
+        "INSERT INTO "
+            + qualifiedTable("images")
+            + " (name, type, width, height) VALUES (?, ?, ?, ?)",
         filename,
         "image/jpeg",
         10,
         10);
+  }
+
+  /**
+   * Returns the schema-qualified table name used by PostgreSQL integration tests.
+   *
+   * @param tableName unqualified table name
+   * @return schema-qualified table name
+   */
+  private String qualifiedTable(String tableName) {
+    return databaseSchema == null
+            || databaseSchema.isBlank()
+            || databaseSchema.equalsIgnoreCase("public")
+        ? tableName
+        : databaseSchema + "." + tableName;
   }
 
   // Tests -------------------------------------------------------------------

@@ -1,38 +1,37 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed } from "vue";
+import { useRouter } from "vue-router";
+import { currentUser, logoutCurrentUser } from "../auth";
 
 const router = useRouter();
 
-// Mock user data (Should be fetched from your API later)
-const user = ref({
-  username: 'Monkey_User',
-  email: 'monkey.dev@example.com',
-  joinDate: 'March 2026',
-  uploadsCount: 12,
-  keywordsCount: 45
-});
+const user = computed(() => currentUser.value);
 
-const handleLogout = () => {
-  // Logic to clear tokens/session
-  console.log("Logging out...");
-  router.push('/login');
+/**
+ * Signs the current user out and redirects them to the login page.
+ */
+const handleLogout = async () => {
+  await logoutCurrentUser();
+  await router.push("/login");
 };
 
-const handleEdit = () => {
-  console.log("Navigating to edit profile...");
+/**
+ * Redirects the authenticated user to the image upload page.
+ */
+const goToUpload = async () => {
+  await router.push("/upload");
 };
 </script>
 
 <template>
-  <div class="profile-wrapper">
+  <div v-if="user" class="profile-wrapper">
     <div class="profile-card">
       <div class="profile-header">
         <div class="avatar-circle">
           {{ user.username.charAt(0).toUpperCase() }}
         </div>
-        <h2>User Profile</h2>
-        <p class="join-date">Member since {{ user.joinDate }}</p>
+        <h2>Authenticated Session</h2>
+        <p class="session-state">You are currently signed in.</p>
       </div>
 
       <div class="info-section">
@@ -40,26 +39,19 @@ const handleEdit = () => {
           <label>Username</label>
           <div class="value">{{ user.username }}</div>
         </div>
-        
+
         <div class="info-item">
           <label>Email Address</label>
           <div class="value">{{ user.email }}</div>
         </div>
       </div>
 
-      <div class="stats-grid">
-        <div class="stat-box">
-          <span class="stat-number">{{ user.uploadsCount }}</span>
-          <span class="stat-label">Uploads</span>
-        </div>
-        <div class="stat-box">
-          <span class="stat-number">{{ user.keywordsCount }}</span>
-          <span class="stat-label">Keywords</span>
-        </div>
+      <div class="status-box">
+        Protected features such as upload now use your active HTTP session.
       </div>
 
       <div class="actions-section">
-        <button @click="handleEdit" class="edit-btn">Edit Profile</button>
+        <button @click="goToUpload" class="primary-btn">Upload an Image</button>
         <button @click="handleLogout" class="logout-btn">Sign Out</button>
       </div>
     </div>
@@ -110,14 +102,14 @@ h2 {
   color: #fff;
 }
 
-.join-date {
+.session-state {
   color: #9ca3af;
-  font-size: 0.85em;
-  margin-top: 5px;
+  font-size: 0.9em;
+  margin-top: 8px;
 }
 
 .info-section {
-  margin-bottom: 30px;
+  margin-bottom: 24px;
 }
 
 .info-item {
@@ -141,31 +133,14 @@ h2 {
   font-size: 1em;
 }
 
-.stats-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 15px;
-  margin-bottom: 30px;
-}
-
-.stat-box {
-  background: rgba(255, 255, 255, 0.03);
-  padding: 15px;
+.status-box {
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  color: #dcfce7;
+  padding: 14px 16px;
   border-radius: 8px;
-  text-align: center;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.stat-number {
-  display: block;
-  font-size: 1.5rem;
-  font-weight: bold;
-  color: #fff;
-}
-
-.stat-label {
-  font-size: 0.8em;
-  color: #9ca3af;
+  margin-bottom: 24px;
+  line-height: 1.5;
 }
 
 .actions-section {
@@ -184,12 +159,12 @@ button {
   border: none;
 }
 
-.edit-btn {
+.primary-btn {
   background: #374151;
   color: white;
 }
 
-.edit-btn:hover {
+.primary-btn:hover {
   background: #4b5563;
 }
 
@@ -200,16 +175,12 @@ button {
 }
 
 .logout-btn:hover {
-  background: #ef4444;
+  background: rgba(239, 68, 68, 0.12);
 }
 
 @media (max-width: 480px) {
   .profile-card {
-    padding: 20px; /* Reduce inner spacing */
-  }
-
-  .stats-grid {
-    grid-template-columns: 1fr; /* Stack statistics vertically */
+    padding: 20px;
   }
 }
 </style>

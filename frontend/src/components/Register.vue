@@ -15,7 +15,11 @@ const confirmPassword = ref('');
 const errorMessage = ref('');
 const isSubmitting = ref(false);
 
-// --- Client-side validation before hitting the server ---
+/**
+ * Validates the registration form locally before sending it to the backend.
+ *
+ * @returns {@code true} when the form can be submitted
+ */
 const validate = (): boolean => {
   if (!username.value || !email.value || !password.value || !confirmPassword.value) {
     errorMessage.value = 'All fields are required.';
@@ -37,6 +41,9 @@ const validate = (): boolean => {
   return true;
 };
 
+/**
+ * Submits the registration form and redirects the user to the login page on success.
+ */
 const handleRegister = async () => {
   errorMessage.value = '';
 

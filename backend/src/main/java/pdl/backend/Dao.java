@@ -3,6 +3,11 @@ package pdl.backend;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Generic contract shared by DAO implementations used in the project.
+ *
+ * @param <T> type of entity handled by the DAO
+ */
 public interface Dao<T> {
 
   /**

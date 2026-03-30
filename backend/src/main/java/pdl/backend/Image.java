@@ -1,5 +1,10 @@
 package pdl.backend;
 
+/**
+ * In-memory representation of an image stored by the application.
+ *
+ * <p>The object keeps both binary data and the metadata needed by the API and persistence layer.
+ */
 public class Image {
   private Long id;
   private String name;

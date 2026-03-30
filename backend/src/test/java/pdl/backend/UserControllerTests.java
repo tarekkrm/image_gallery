@@ -1,30 +1,53 @@
 package pdl.backend;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
+import org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration;
+import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
+/** Controller-level tests covering registration, login, and logout session behavior. */
 @SpringBootTest(webEnvironment = WebEnvironment.MOCK)
 @AutoConfigureMockMvc
+@EnableAutoConfiguration(
+    exclude = {
+      DataSourceAutoConfiguration.class,
+      DataSourceTransactionManagerAutoConfiguration.class,
+      HibernateJpaAutoConfiguration.class
+    })
 public class UserControllerTests {
+
+  private static final BCryptPasswordEncoder PASSWORD_ENCODER = new BCryptPasswordEncoder();
 
   @Autowired private MockMvc mockMvc;
 
   // Mock UserDao so no real DB is needed during tests — same pattern as ImageDao in
   // ImageControllerTests.
+  @MockitoBean private ImageDao imageDao;
+  @MockitoBean private ImageService imageService;
   @MockitoBean private UserDao userDao;
 
+  /** Resets the default mocked DAO behavior before each controller scenario. */
   @BeforeEach
   public void setUp() {
     // Default: no conflict — username and email are both available.
@@ -33,6 +56,29 @@ public class UserControllerTests {
 
     // Simulate the DB assigning id=1 on every INSERT.
     Mockito.when(userDao.create(Mockito.any(User.class))).thenReturn(1L);
+  }
+
+  /**
+   * Creates a stored user object whose password matches the supplied raw password.
+   *
+   * @param rawPassword plaintext password to hash for the test user
+   * @return user instance mirroring a persisted database row
+   */
+  private User storedUser(String rawPassword) {
+    return new User(1L, "alice", "alice@example.com", PASSWORD_ENCODER.encode(rawPassword));
+  }
+
+  /**
+   * Builds a valid JPEG multipart payload accepted by the upload endpoint.
+   *
+   * @return multipart file representing a tiny JPEG image
+   * @throws Exception if the in-memory JPEG cannot be encoded
+   */
+  private MockMultipartFile validJpegFile() throws Exception {
+    BufferedImage tinyImage = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
+    ByteArrayOutputStream baos = new ByteArrayOutputStream();
+    javax.imageio.ImageIO.write(tinyImage, "jpg", baos);
+    return new MockMultipartFile("file", "img.jpg", MediaType.IMAGE_JPEG_VALUE, baos.toByteArray());
   }
 
   // --- POST /register — valid payload → 201 Created ---
@@ -186,5 +232,78 @@ public class UserControllerTests {
                     }
                     """))
         .andExpect(status().isConflict());
+  }
+
+  @Test
+  public void loginShouldReturnOkWithValidCredentials() throws Exception {
+    User user = storedUser("secret123");
+    Mockito.when(userDao.findByUsername("alice")).thenReturn(Optional.of(user));
+
+    mockMvc
+        .perform(
+            post("/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "username": "alice",
+                      "password": "secret123"
+                    }
+                    """))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  public void loginShouldReturnUnauthorizedWhenPasswordIsIncorrect() throws Exception {
+    User user = storedUser("secret123");
+    Mockito.when(userDao.findByUsername("alice")).thenReturn(Optional.of(user));
+
+    mockMvc
+        .perform(
+            post("/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "username": "alice",
+                      "password": "wrong-password"
+                    }
+                    """))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  public void logoutShouldInvalidateSessionAndProtectedRoutesShouldBecomeInaccessible()
+      throws Exception {
+    User user = storedUser("secret123");
+    Mockito.when(userDao.findByUsername("alice")).thenReturn(Optional.of(user));
+    Mockito.when(userDao.findById(1L)).thenReturn(Optional.of(user));
+
+    MvcResult loginResult =
+        mockMvc
+            .perform(
+                post("/login")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        """
+                        {
+                          "username": "alice",
+                          "password": "secret123"
+                        }
+                        """))
+            .andExpect(status().isOk())
+            .andReturn();
+
+    MockHttpSession session = (MockHttpSession) loginResult.getRequest().getSession(false);
+
+    mockMvc
+        .perform(multipart("/images").file(validJpegFile()).session(session))
+        .andExpect(status().isCreated());
+
+    mockMvc.perform(post("/logout").session(session)).andExpect(status().isOk());
+
+    mockMvc
+        .perform(multipart("/images").file(validJpegFile()).session(session))
+        .andExpect(status().isUnauthorized());
   }
 }

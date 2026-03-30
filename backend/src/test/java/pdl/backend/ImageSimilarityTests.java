@@ -4,22 +4,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doNothing;
 
-import java.sql.PreparedStatement;
-import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.support.GeneratedKeyHolder;
-import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Integration tests covering image similarity search behavior across descriptor types. */
 @SpringBootTest
 @Transactional
 public class ImageSimilarityTests {
@@ -30,18 +28,26 @@ public class ImageSimilarityTests {
 
   @Autowired private JdbcTemplate jdbcTemplate;
 
+  @Value("${app.database.schema:public}")
+  private String databaseSchema;
+
   // Disable DatabaseService to avoid scanning real images at startup.
   @MockitoBean private DatabaseService databaseService;
 
+  /**
+   * Clears the database tables and DAO cache before each similarity scenario.
+   *
+   * @throws Exception if the mocked startup sequence cannot be prepared
+   */
   @BeforeEach
   @SuppressWarnings("unchecked")
   void setUp() throws Exception {
     doNothing().when(databaseService).afterPropertiesSet();
 
-    // Reset every table because these tests build their own controlled similarity dataset.
-    jdbcTemplate.update("DELETE FROM image_keywords");
-    jdbcTemplate.update("DELETE FROM descriptors");
-    jdbcTemplate.update("DELETE FROM images");
+    // Reset every table in the dedicated PostgreSQL test schema.
+    jdbcTemplate.update("DELETE FROM " + qualifiedTable("image_keywords"));
+    jdbcTemplate.update("DELETE FROM " + qualifiedTable("descriptors"));
+    jdbcTemplate.update("DELETE FROM " + qualifiedTable("images"));
 
     // Clear the DAO cache as well so retrieve() matches the database state.
     Map<Long, Image> images = (Map<Long, Image>) ReflectionTestUtils.getField(imageDao, "images");
@@ -50,12 +56,13 @@ public class ImageSimilarityTests {
     }
   }
 
+  /** Clears the database tables and DAO cache after each similarity scenario. */
   @AfterEach
   @SuppressWarnings("unchecked")
   void tearDown() {
-    jdbcTemplate.update("DELETE FROM image_keywords");
-    jdbcTemplate.update("DELETE FROM descriptors");
-    jdbcTemplate.update("DELETE FROM images");
+    jdbcTemplate.update("DELETE FROM " + qualifiedTable("image_keywords"));
+    jdbcTemplate.update("DELETE FROM " + qualifiedTable("descriptors"));
+    jdbcTemplate.update("DELETE FROM " + qualifiedTable("images"));
 
     Map<Long, Image> images = (Map<Long, Image>) ReflectionTestUtils.getField(imageDao, "images");
     if (images != null) {
@@ -66,29 +73,15 @@ public class ImageSimilarityTests {
   // Helpers -----------------------------------------------------------------
 
   /**
-   * Inserts a deterministic test image directly into the database and DAO cache. This avoids nested
-   * connection issues that can happen with imageDao.create() in tests.
+   * Inserts a deterministic test image with descriptors through the DAO so the similarity query
+   * exercises the real PostgreSQL pgvector path.
+   *
+   * @param name logical name assigned to the inserted image
+   * @param val1 first descriptor seed value
+   * @param val2 second descriptor seed value
+   * @return identifier assigned to the inserted image
    */
-  @SuppressWarnings("unchecked")
   private long createTestImage(String name, float val1, float val2) {
-    // Insert the image row and retrieve the generated identifier.
-    KeyHolder keyHolder = new GeneratedKeyHolder();
-    jdbcTemplate.update(
-        connection -> {
-          PreparedStatement ps =
-              connection.prepareStatement(
-                  "INSERT INTO images (name, type, width, height) VALUES (?, ?, ?, ?)",
-                  Statement.RETURN_GENERATED_KEYS);
-          ps.setString(1, name);
-          ps.setString(2, "image/jpeg");
-          ps.setInt(3, 1);
-          ps.setInt(4, 1);
-          return ps;
-        },
-        keyHolder);
-
-    long id = ((Number) keyHolder.getKeys().get("id")).longValue();
-
     // Build descriptors with slight variation to avoid ties in pgvector distances.
     float[] rgbHist = new float[512];
     rgbHist[0] = val1;
@@ -102,32 +95,22 @@ public class ImageSimilarityTests {
     gradHist[0] = val1;
     gradHist[1] = val2;
 
-    // Insert matching descriptor rows for all supported comparison modes.
-    jdbcTemplate.update(
-        "INSERT INTO descriptors (img_id, rgb_hist, hsv_hist, gradient_hist) "
-            + "VALUES (?, ?::vector, ?::vector, ?::vector)",
-        id,
-        formatVector(rgbHist),
-        formatVector(hsvHist),
-        formatVector(gradHist));
-
-    // Mirror the insert in the DAO in-memory cache so retrieve() works during the test.
-    Image img = new Image(id, name, new byte[] {0});
-    Map<Long, Image> images = (Map<Long, Image>) ReflectionTestUtils.getField(imageDao, "images");
-    images.put(id, img);
-
-    return id;
+    Image img = new Image(name, new byte[] {0}, 1, 1, "image/jpeg");
+    return imageDao.create(img, gradHist, hsvHist, rgbHist);
   }
 
-  /** Converts a descriptor array to the pgvector string format expected by PostgreSQL. */
-  private String formatVector(float[] array) {
-    StringBuilder sb = new StringBuilder("[");
-    for (int i = 0; i < array.length; i++) {
-      sb.append(array[i]);
-      if (i < array.length - 1) sb.append(",");
-    }
-    sb.append("]");
-    return sb.toString();
+  /**
+   * Returns the schema-qualified table name used by PostgreSQL integration tests.
+   *
+   * @param tableName unqualified table name
+   * @return schema-qualified table name
+   */
+  private String qualifiedTable(String tableName) {
+    return databaseSchema == null
+            || databaseSchema.isBlank()
+            || databaseSchema.equalsIgnoreCase("public")
+        ? tableName
+        : databaseSchema + "." + tableName;
   }
 
   // Tests -------------------------------------------------------------------

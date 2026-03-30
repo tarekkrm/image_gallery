@@ -1,9 +1,16 @@
 package pdl.backend;
 
+import java.util.Optional;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+/**
+ * Encapsulates the business rules for user registration and authentication.
+ *
+ * <p>The service validates inputs, hashes passwords, and coordinates DAO access without exposing
+ * persistence details to the controller layer.
+ */
 @Service
 public class UserService {
 
@@ -68,10 +75,32 @@ public class UserService {
   }
 
   /**
+   * Authenticates a user with a username and plaintext password.
+   *
+   * @param username username supplied by the client
+   * @param password plaintext password supplied by the client
+   * @return the authenticated user when the credentials are valid
+   */
+  public Optional<User> authenticate(String username, String password) {
+    if (username == null || username.isBlank() || password == null || password.isBlank()) {
+      return Optional.empty();
+    }
+
+    return userDao
+        .findByUsername(username)
+        .filter(user -> passwordEncoder.matches(password, user.passwordHash()));
+  }
+
+  /**
    * Sentinel exception used to signal a 409 Conflict to the controller layer. Kept as a static
    * inner class so no extra file is needed.
    */
   public static class ConflictException extends RuntimeException {
+    /**
+     * Creates a conflict exception with the message returned to the controller layer.
+     *
+     * @param message human-readable explanation of the conflict
+     */
     public ConflictException(String message) {
       super(message);
     }

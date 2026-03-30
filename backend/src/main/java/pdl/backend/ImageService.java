@@ -17,6 +17,12 @@ import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
 import org.springframework.stereotype.Service;
 
+/**
+ * Coordinates image decoding, descriptor extraction, persistence, and metadata projection.
+ *
+ * <p>This service holds the application-level logic around images while delegating storage and
+ * descriptor computation to dedicated collaborators.
+ */
 @Service
 public class ImageService {
 

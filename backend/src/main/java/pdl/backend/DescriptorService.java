@@ -6,6 +6,12 @@ import boofcv.struct.image.GrayU8;
 import boofcv.struct.image.Planar;
 import org.springframework.stereotype.Service;
 
+/**
+ * Computes the visual descriptors used to index images and compare their similarity.
+ *
+ * <p>The service exposes normalized gradient, HSV, and RGB histograms so higher layers can reuse a
+ * single implementation for indexing and search.
+ */
 @Service
 public class DescriptorService {
   private static final int BINS = 256;

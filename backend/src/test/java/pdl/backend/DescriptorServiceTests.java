@@ -10,11 +10,13 @@ import boofcv.struct.image.Planar;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+/** Unit tests covering the histogram descriptors computed by {@link DescriptorService}. */
 public class DescriptorServiceTests {
 
   private DescriptorService service;
   private static final int BINS = 256; // Classic histogram range for 8-bit values.
 
+  /** Recreates the descriptor service before each unit test. */
   @BeforeEach
   public void setUp() {
     service = new DescriptorService();

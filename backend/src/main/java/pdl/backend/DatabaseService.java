@@ -13,6 +13,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.stereotype.Service;
 
+/**
+ * Synchronizes image files already present on disk with the database at startup.
+ *
+ * <p>This service is intentionally separated from {@link ImageDao} so schema initialization and
+ * disk indexing remain distinct responsibilities.
+ */
 @Service
 @DependsOn("imageDao")
 public class DatabaseService implements InitializingBean {

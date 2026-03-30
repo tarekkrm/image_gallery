@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -26,10 +27,12 @@ import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfigurat
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+/** Controller-level tests covering the HTTP contract exposed by {@link ImageController}. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @EnableAutoConfiguration(
@@ -47,6 +50,24 @@ public class ImageControllerTests {
   @Autowired private ObjectMapper objectMapper;
 
   @Autowired private MockMvc mockMvc;
+
+  /** Configures the default authenticated user returned by the mocked {@link UserDao}. */
+  @BeforeEach
+  public void setUp() {
+    when(userDao.findById(1L))
+        .thenReturn(Optional.of(new User(1L, "alice", "alice@example.com", "hash")));
+  }
+
+  /**
+   * Creates a mock session containing the authenticated user identifier expected by the backend.
+   *
+   * @return mock HTTP session representing an authenticated user
+   */
+  private MockHttpSession authenticatedSession() {
+    MockHttpSession session = new MockHttpSession();
+    session.setAttribute(SessionService.AUTHENTICATED_USER_ID, 1L);
+    return session;
+  }
 
   @Test
   public void getImageShouldReturnSuccess() throws Exception {
@@ -71,7 +92,9 @@ public class ImageControllerTests {
     MockMultipartFile file =
         new MockMultipartFile("file", "img.jpg", MediaType.IMAGE_JPEG_VALUE, validJpegBytes);
 
-    this.mockMvc.perform(multipart("/images").file(file)).andExpect(status().isCreated());
+    this.mockMvc
+        .perform(multipart("/images").file(file).session(authenticatedSession()))
+        .andExpect(status().isCreated());
   }
 
   @Test
@@ -80,7 +103,7 @@ public class ImageControllerTests {
         new MockMultipartFile("file", "file.pdf", "application/pdf", "image content".getBytes());
 
     this.mockMvc
-        .perform(multipart("/images").file(file))
+        .perform(multipart("/images").file(file).session(authenticatedSession()))
         .andExpect(status().isUnsupportedMediaType());
   }
 
@@ -92,14 +115,18 @@ public class ImageControllerTests {
   @Test
   public void deleteImageShouldReturnNotFound() throws Exception {
     when(imageDAO.retrieve(0L)).thenReturn(Optional.empty());
-    this.mockMvc.perform(delete("/images/0")).andExpect(status().isNotFound());
+    this.mockMvc
+        .perform(delete("/images/0").session(authenticatedSession()))
+        .andExpect(status().isNotFound());
     verify(imageDAO, never()).delete(any(Image.class));
   }
 
   @Test
   public void deleteImageShouldReturnSuccess() throws Exception {
     when(imageDAO.retrieve(1)).thenReturn(Optional.of(image));
-    this.mockMvc.perform(delete("/images/1")).andExpect(status().isNoContent());
+    this.mockMvc
+        .perform(delete("/images/1").session(authenticatedSession()))
+        .andExpect(status().isNoContent());
     verify(imageDAO).retrieve(1);
     verify(imageDAO).delete(image);
   }
@@ -115,7 +142,7 @@ public class ImageControllerTests {
   public void addKeywordShouldReturnSuccess() throws Exception {
     when(imageDAO.retrieve(1L)).thenReturn(Optional.of(image));
     this.mockMvc
-        .perform(put("/images/1/keywords").param("tag", "mer"))
+        .perform(put("/images/1/keywords").param("tag", "mer").session(authenticatedSession()))
         .andExpect(status().isNoContent());
     verify(imageDAO).addKeyword(1L, "mer");
   }
@@ -124,7 +151,7 @@ public class ImageControllerTests {
   public void addKeywordShouldReturnNotFound() throws Exception {
     when(imageDAO.retrieve(0L)).thenReturn(Optional.empty());
     this.mockMvc
-        .perform(put("/images/0/keywords").param("tag", "mer"))
+        .perform(put("/images/0/keywords").param("tag", "mer").session(authenticatedSession()))
         .andExpect(status().isNotFound());
     verify(imageDAO, never()).addKeyword(anyLong(), anyString());
   }
@@ -133,7 +160,7 @@ public class ImageControllerTests {
   public void addKeywordShouldReturnBadRequest() throws Exception {
     when(imageDAO.retrieve(1L)).thenReturn(Optional.of(image));
     this.mockMvc
-        .perform(put("/images/1/keywords").param("tag", ""))
+        .perform(put("/images/1/keywords").param("tag", "").session(authenticatedSession()))
         .andExpect(status().isBadRequest());
   }
 
@@ -141,7 +168,7 @@ public class ImageControllerTests {
   public void deleteKeywordShouldReturnSuccess() throws Exception {
     when(imageDAO.retrieve(1L)).thenReturn(Optional.of(image));
     this.mockMvc
-        .perform(delete("/images/1/keywords").param("tag", "mer"))
+        .perform(delete("/images/1/keywords").param("tag", "mer").session(authenticatedSession()))
         .andExpect(status().isNoContent());
     verify(imageDAO).deleteKeyword(1L, "mer");
   }
@@ -150,7 +177,7 @@ public class ImageControllerTests {
   public void deleteKeywordShouldReturnNotFound() throws Exception {
     when(imageDAO.retrieve(0L)).thenReturn(Optional.empty());
     this.mockMvc
-        .perform(delete("/images/0/keywords").param("tag", "mer"))
+        .perform(delete("/images/0/keywords").param("tag", "mer").session(authenticatedSession()))
         .andExpect(status().isNotFound());
     verify(imageDAO, never()).deleteKeyword(anyLong(), anyString());
   }
@@ -162,8 +189,21 @@ public class ImageControllerTests {
         .when(imageDAO)
         .deleteKeyword(1L, "inexistant");
     this.mockMvc
-        .perform(delete("/images/1/keywords").param("tag", "inexistant"))
+        .perform(
+            delete("/images/1/keywords").param("tag", "inexistant").session(authenticatedSession()))
         .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  public void addImageShouldReturnUnauthorizedWhenNotAuthenticated() throws Exception {
+    BufferedImage tinyImage = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
+    ByteArrayOutputStream baos = new ByteArrayOutputStream();
+    javax.imageio.ImageIO.write(tinyImage, "jpg", baos);
+
+    MockMultipartFile file =
+        new MockMultipartFile("file", "img.jpg", MediaType.IMAGE_JPEG_VALUE, baos.toByteArray());
+
+    this.mockMvc.perform(multipart("/images").file(file)).andExpect(status().isUnauthorized());
   }
 
   @Test

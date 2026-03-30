@@ -14,6 +14,8 @@ export default defineConfig({
       '^/login': {
         target: 'http://localhost:8080'
       },
+      '^/logout': 'http://localhost:8080',
+      '^/session': 'http://localhost:8080',
       '^/keywords': {    
     target: 'http://localhost:8080'
       }

@@ -5,6 +5,7 @@ import { getImagePath, type Image } from "../http-api";
 const props = defineProps<{
   // Parent gallery component passes the list of images to display.
   images: Image[];
+  canManage: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -25,18 +26,26 @@ watch(
   },
 );
 
-// Move to the next image, looping back to the beginning when needed.
+/**
+ * Moves the carousel to the next image, wrapping around when needed.
+ */
 const next = () => {
   currentIndex.value = (currentIndex.value + 1) % props.images.length;
 };
 
-// Move to the previous image, looping back from the start to the end.
+/**
+ * Moves the carousel to the previous image, wrapping around when needed.
+ */
 const prev = () => {
   currentIndex.value =
     (currentIndex.value - 1 + props.images.length) % props.images.length;
 };
 
-// Jump directly to an image selected through the navigation dots.
+/**
+ * Jumps directly to a specific image selected through the navigation dots.
+ *
+ * @param index zero-based index of the image to display
+ */
 const goTo = (index: number) => {
   currentIndex.value = index;
 };
@@ -59,6 +68,7 @@ const goTo = (index: number) => {
           <div class="carousel-caption">
             <h3>{{ image.name }}</h3>
             <button
+              v-if="canManage"
               class="btn-action btn-delete-mini"
               @click.stop="emit('delete', image.id)"
             >

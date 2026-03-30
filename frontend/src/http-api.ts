@@ -1,5 +1,17 @@
 import axios from "axios";
 
+/**
+ * Safe user payload returned by the authentication endpoints.
+ */
+export interface AuthenticatedUser {
+  id: number;
+  username: string;
+  email: string;
+}
+
+/**
+ * Image projection returned by the gallery endpoints.
+ */
 export interface Image {
   id: number;
   name: string;
@@ -8,17 +20,28 @@ export interface Image {
   height: number;
   keywords: string[];
 }
+
+/**
+ * Metadata payload returned by the dedicated image metadata endpoint.
+ */
 export interface ImageMetadata {
   name: string;
   type: string;
   keywords: string[];
   size: string;
 }
+
+/**
+ * Similarity search result returned by the backend.
+ */
 export interface SimilarImage {
   id: number;
   score: number;
 }
 
+/**
+ * Search filters supported by the image search endpoint.
+ */
 export interface SearchParams {
   name?: string;
   format?: string;
@@ -27,7 +50,45 @@ export interface SearchParams {
   keywords?: string;
 }
 
-/** Retrieves the full list of images exposed by the backend. */
+/**
+ * Authenticates the user and lets the backend open an HTTP session.
+ *
+ * @param username username supplied by the user
+ * @param password plaintext password supplied by the user
+ * @returns authenticated user payload returned by the backend
+ */
+export async function loginUser(
+  username: string,
+  password: string,
+): Promise<AuthenticatedUser> {
+  const response = await axios.post("/login", { username, password });
+  return response.data;
+}
+
+/**
+ * Ends the current authenticated session.
+ *
+ * @returns promise resolved when the logout request completes
+ */
+export async function logoutUser(): Promise<void> {
+  await axios.post("/logout");
+}
+
+/**
+ * Returns the user linked to the current session.
+ *
+ * @returns authenticated user associated with the active session
+ */
+export async function getCurrentSessionUser(): Promise<AuthenticatedUser> {
+  const response = await axios.get("/session");
+  return response.data;
+}
+
+/**
+ * Retrieves the full list of images exposed by the backend.
+ *
+ * @returns every image currently exposed by the API
+ */
 export async function getAllImages(): Promise<Image[]> {
   try {
     const response = await axios.get("/images");
@@ -41,12 +102,22 @@ export async function getAllImages(): Promise<Image[]> {
   }
 }
 
-/** Builds the direct image URL for a given identifier. */
+/**
+ * Builds the direct image URL for a given identifier.
+ *
+ * @param imageId identifier of the requested image
+ * @returns public image URL served by the backend
+ */
 export function getImagePath(imageId: number): string {
   return `/images/${imageId}`;
 }
 
-/** Uploads a new image file through the multipart backend endpoint. */
+/**
+ * Uploads a new image file through the multipart backend endpoint.
+ *
+ * @param file image file selected by the user
+ * @returns backend response payload, when present
+ */
 export async function uploadImage(file: File): Promise<number> {
   try {
     const formData = new FormData();
@@ -68,7 +139,12 @@ export async function uploadImage(file: File): Promise<number> {
   }
 }
 
-/** Deletes an image by its identifier. */
+/**
+ * Deletes an image by its identifier.
+ *
+ * @param imageId identifier of the image to remove
+ * @returns promise resolved when the deletion request completes
+ */
 export async function deleteImage(imageId: number): Promise<void> {
   try {
     const response = await axios.delete(`/images/${imageId}`);
@@ -81,7 +157,12 @@ export async function deleteImage(imageId: number): Promise<void> {
   }
 }
 
-/** Retrieves the metadata payload associated with an image. */
+/**
+ * Retrieves the metadata payload associated with an image.
+ *
+ * @param imageId identifier of the image to inspect
+ * @returns metadata returned by the backend
+ */
 export async function getMetaData(imageId: number): Promise<ImageMetadata> {
   try {
     const response = await axios.get(`/images/${imageId}/metadata`);
@@ -92,7 +173,12 @@ export async function getMetaData(imageId: number): Promise<ImageMetadata> {
   }
 }
 
-/** Sends the search criteria to the backend and returns the matching image ids. */
+/**
+ * Sends the search criteria to the backend and returns the matching image ids.
+ *
+ * @param params search filters to send to the backend
+ * @returns identifiers of the images matching the request
+ */
 export async function searchImageIds(params: SearchParams): Promise<number[]> {
   try {
     const response = await axios.get("/images/search", { params });
@@ -117,6 +203,7 @@ export async function searchImageIds(params: SearchParams): Promise<number[]> {
  * @param id target image identifier
  * @param descriptor descriptor family to use (rgb, hsv or gradient)
  * @param number maximum number of similar images to request
+ * @returns similarity search results sorted by ascending distance
  */
 export async function getSimilarImages(
   id: number,
@@ -138,7 +225,11 @@ export async function getSimilarImages(
   }
 }
 
-/** Retrieves the global keyword list used by the gallery and autocomplete. */
+/**
+ * Retrieves the global keyword list used by the gallery and autocomplete.
+ *
+ * @returns every distinct keyword known by the backend
+ */
 export async function getAllKeywords(): Promise<string[]> {
   try {
     const response = await axios.get("/images/keywords");
@@ -149,7 +240,13 @@ export async function getAllKeywords(): Promise<string[]> {
   }
 }
 
-/** Adds a keyword to the given image. */
+/**
+ * Adds a keyword to the given image.
+ *
+ * @param imageId identifier of the target image
+ * @param tag keyword to associate with the image
+ * @returns promise resolved when the update request completes
+ */
 export async function addKeyword(imageId: number, tag: string): Promise<void> {
   try {
     await axios.put(`/images/${imageId}/keywords`, null, {
@@ -161,7 +258,13 @@ export async function addKeyword(imageId: number, tag: string): Promise<void> {
   }
 }
 
-/** Removes a keyword from the given image. */
+/**
+ * Removes a keyword from the given image.
+ *
+ * @param imageId identifier of the target image
+ * @param tag keyword to remove
+ * @returns promise resolved when the deletion request completes
+ */
 export async function deleteKeyword(
   imageId: number,
   tag: string,

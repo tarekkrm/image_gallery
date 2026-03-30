@@ -13,6 +13,7 @@ import {
   type Image,
   type ImageMetadata,
 } from "../http-api";
+import { currentUser } from "../auth";
 import ImageCarousel from "./ImageCarousel.vue";
 
 // Types used locally for similarity results.
@@ -52,6 +53,7 @@ const searchCriteria = ref({
   height: null as number | null,
 });
 const searchKeywordsInput = ref("");
+const canManageImages = computed(() => currentUser.value !== null);
 
 // Computed keyword suggestions used by the add-keyword autocomplete.
 const filteredKeywords = computed(() => {
@@ -61,8 +63,9 @@ const filteredKeywords = computed(() => {
   );
 });
 
-// Data-loading helpers ------------------------------------------------------
-
+/**
+ * Loads the gallery image list from the backend and refreshes both local collections.
+ */
 const loadImages = async () => {
   isLoading.value = true;
   errorMessage.value = "";
@@ -78,6 +81,9 @@ const loadImages = async () => {
   }
 };
 
+/**
+ * Loads the global keyword list used by the gallery autocomplete.
+ */
 const loadKeywords = async () => {
   try {
     allKeywords.value = await getAllKeywords();
@@ -86,6 +92,11 @@ const loadKeywords = async () => {
   }
 };
 
+/**
+ * Loads the metadata displayed in the selected image detail panel.
+ *
+ * @param id identifier of the selected image
+ */
 const loadMetaData = async (id: number) => {
   try {
     metaData.value = await getMetaData(id);
@@ -94,7 +105,11 @@ const loadMetaData = async (id: number) => {
   }
 };
 
-// Reload the similarity panel each time the selected image or settings change.
+/**
+ * Loads the similarity results for the selected image using the active descriptor settings.
+ *
+ * @param id identifier of the selected image
+ */
 const loadSimilarImages = async (id: number) => {
   isSearchingSimilar.value = true;
   try {
@@ -111,7 +126,9 @@ const loadSimilarImages = async (id: number) => {
   }
 };
 
-// Search helpers ------------------------------------------------------------
+/**
+ * Applies the current gallery search filters and updates the visible image subset.
+ */
 const executeSearch = async () => {
   if (
     !searchCriteria.value.name &&
@@ -152,18 +169,27 @@ const executeSearch = async () => {
   }
 };
 
-// UI actions ----------------------------------------------------------------
-
+/**
+ * Opens the image detail panel for the selected gallery item.
+ *
+ * @param image image chosen by the user
+ */
 const openImage = (image: Image) => {
   selectedImage.value = image;
 };
 
+/**
+ * Closes the image detail panel and returns to the gallery overview.
+ */
 const closeDetail = () => {
   selectedImage.value = null;
 };
 
+/**
+ * Adds the keyword currently typed in the detail panel to the selected image.
+ */
 const submitAddKeyword = async () => {
-  if (!newKeyword.value.trim() || !selectedImage.value) return;
+  if (!canManageImages.value || !newKeyword.value.trim() || !selectedImage.value) return;
 
   keywordError.value = "";
   keywordSuccess.value = "";
@@ -194,7 +220,14 @@ const submitAddKeyword = async () => {
   }
 };
 
+/**
+ * Removes a keyword from the selected image and refreshes the keyword cache.
+ *
+ * @param kw keyword to remove from the selected image
+ */
 const submitDeleteKeyword = async (kw: string) => {
+  if (!canManageImages.value) return;
+
   try {
     await deleteKeyword(selectedImage.value!.id, kw);
     // Update the metadata panel because it is the source currently shown to the user.
@@ -211,11 +244,26 @@ const submitDeleteKeyword = async (kw: string) => {
   }
 };
 
+/**
+ * Copies a suggested keyword into the keyword input field.
+ *
+ * @param kw keyword selected from the autocomplete list
+ */
 const selectKeyword = (kw: string) => {
   newKeyword.value = kw;
 };
 
+/**
+ * Deletes an image from the gallery after confirmation and updates local state.
+ *
+ * @param imageId identifier of the image to remove
+ */
 const removeImage = async (imageId: number) => {
+  if (!canManageImages.value) {
+    errorMessage.value = "Please sign in to manage images.";
+    return;
+  }
+
   if (!confirm("Are you sure?")) return;
   try {
     await deleteImage(imageId);
@@ -226,6 +274,11 @@ const removeImage = async (imageId: number) => {
   }
 };
 
+/**
+ * Downloads an image file directly from the backend.
+ *
+ * @param image image to download
+ */
 const downloadImage = async (image: Image) => {
   const response = await fetch(getImagePath(image.id));
   const blob = await response.blob();
@@ -236,6 +289,9 @@ const downloadImage = async (image: Image) => {
   link.click();
 };
 
+/**
+ * Clears the current search filters and restores the full gallery.
+ */
 const resetSearch = () => {
   searchCriteria.value = { name: "", format: "", width: null, height: null };
   searchKeywordsInput.value = "";
@@ -331,6 +387,7 @@ onMounted(() => {
     <ImageCarousel
       v-else-if="!selectedImage && images.length > 0"
       :images="images"
+      :can-manage="canManageImages"
       @select="openImage"
       @delete="removeImage"
       @download="downloadImage"
@@ -367,6 +424,7 @@ onMounted(() => {
               >
                 #{{ tag }}
                 <button
+                  v-if="canManageImages"
                   class="kw-delete-btn"
                   @mousedown.prevent="submitDeleteKeyword(tag)"
                 >
@@ -375,7 +433,7 @@ onMounted(() => {
               </span>
             </div>
 
-            <div class="add-keyword-area">
+            <div v-if="canManageImages" class="add-keyword-area">
               <div class="input-wrapper">
                 <input
                   v-model="newKeyword"
@@ -387,7 +445,12 @@ onMounted(() => {
               <button class="add-btn" @click="submitAddKeyword">Add</button>
             </div>
 
-            <div v-if="filteredKeywords.length > 0" class="suggestion-tags">
+            <p v-else class="auth-hint">Sign in to add or remove keywords.</p>
+
+            <div
+              v-if="canManageImages && filteredKeywords.length > 0"
+              class="suggestion-tags"
+            >
               <span class="suggestion-label">Available keywords:</span>
               <span
                 v-for="kw in filteredKeywords"
@@ -534,6 +597,12 @@ onMounted(() => {
   color: #dc3545;
   font-size: 12px;
   margin-top: 5px;
+}
+
+.auth-hint {
+  color: #64748b;
+  font-size: 13px;
+  margin-top: 12px;
 }
 .add-keyword-area {
   display: flex;

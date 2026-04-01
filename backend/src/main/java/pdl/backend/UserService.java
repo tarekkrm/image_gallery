@@ -1,6 +1,7 @@
 package pdl.backend;
 
 import java.util.Optional;
+import java.util.regex.Pattern;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,13 @@ public class UserService {
 
   // BCrypt is the standard choice: it is slow by design and embeds the salt.
   private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+
+  private static final Pattern PASSWORD_AUTOMATON =
+      Pattern.compile(
+          "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&+=!]).{12,}$"); // is static cause jvm do
+
+  // not have to make
+  // automaton each register
 
   /**
    * Creates the service with its DAO dependency.
@@ -60,6 +68,12 @@ public class UserService {
     // --- 400: basic email format check ---
     if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
       throw new IllegalArgumentException("Invalid email address format.");
+    }
+
+    // --- 400: Check password regex
+    if (!PASSWORD_AUTOMATON.matcher(password).matches()) {
+      throw new IllegalArgumentException(
+          "Password is too weak. It must be at least 12 characters long and include uppercase, numbers, and special characters.");
     }
 
     // --- 409: reject duplicate username or email before attempting an INSERT ---

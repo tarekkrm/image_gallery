@@ -94,7 +94,7 @@ public class UserControllerTests {
                     {
                       "username": "alice",
                       "email":    "alice@example.com",
-                      "password": "secret123"
+                      "password": "SecretMonkey1028@"
                     }
                     """))
         .andExpect(status().isCreated());
@@ -112,7 +112,23 @@ public class UserControllerTests {
                     """
                     {
                       "email":    "alice@example.com",
-                      "password": "secret123"
+                      "password": "SecretMonkey1028@"
+                    }
+                    """))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  public void registerShouldReturnBadRequestWhenWeakPassword() throws Exception {
+    mockMvc
+        .perform(
+            post("/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "email":    "alice@example.com",
+                      "password": "weakpassword"
                     }
                     """))
         .andExpect(status().isBadRequest());
@@ -128,7 +144,7 @@ public class UserControllerTests {
                     """
                     {
                       "username": "alice",
-                      "password": "secret123"
+                      "password": "SecretMonkey1028@"
                     }
                     """))
         .andExpect(status().isBadRequest());
@@ -161,7 +177,7 @@ public class UserControllerTests {
                     {
                       "username": "alice",
                       "email":    "not-an-email",
-                      "password": "secret123"
+                      "password": "SecretMonkey1028@"
                     }
                     """))
         .andExpect(status().isBadRequest());
@@ -190,7 +206,7 @@ public class UserControllerTests {
                     {
                       "username": "alice",
                       "email":    "alice@example.com",
-                      "password": "secret123"
+                      "password": "SecretMonkey1028@"
                     }
                     """))
         .andExpect(status().isConflict());
@@ -208,7 +224,7 @@ public class UserControllerTests {
                     {
                       "username": "bob",
                       "email":    "shared@example.com",
-                      "password": "pass1"
+                      "password": "SecretGorilla9090@"
                     }
                     """))
         .andExpect(status().isCreated());
@@ -228,7 +244,7 @@ public class UserControllerTests {
                     {
                       "username": "charlie",
                       "email":    "shared@example.com",
-                      "password": "pass2"
+                      "password": "SuperSecretPSW102@"
                     }
                     """))
         .andExpect(status().isConflict());
@@ -236,7 +252,7 @@ public class UserControllerTests {
 
   @Test
   public void loginShouldReturnOkWithValidCredentials() throws Exception {
-    User user = storedUser("secret123");
+    User user = storedUser("SecretMonkey1028@");
     Mockito.when(userDao.findByUsername("alice")).thenReturn(Optional.of(user));
 
     mockMvc
@@ -247,7 +263,7 @@ public class UserControllerTests {
                     """
                     {
                       "username": "alice",
-                      "password": "secret123"
+                      "password": "SecretMonkey1028@"
                     }
                     """))
         .andExpect(status().isOk());
@@ -255,7 +271,7 @@ public class UserControllerTests {
 
   @Test
   public void loginShouldReturnUnauthorizedWhenPasswordIsIncorrect() throws Exception {
-    User user = storedUser("secret123");
+    User user = storedUser("SecretMonkey1028@");
     Mockito.when(userDao.findByUsername("alice")).thenReturn(Optional.of(user));
 
     mockMvc
@@ -266,7 +282,7 @@ public class UserControllerTests {
                     """
                     {
                       "username": "alice",
-                      "password": "wrong-password"
+                      "password": "Wrong-password1050"
                     }
                     """))
         .andExpect(status().isUnauthorized());
@@ -275,7 +291,7 @@ public class UserControllerTests {
   @Test
   public void logoutShouldInvalidateSessionAndProtectedRoutesShouldBecomeInaccessible()
       throws Exception {
-    User user = storedUser("secret123");
+    User user = storedUser("SecretMonkey1028@");
     Mockito.when(userDao.findByUsername("alice")).thenReturn(Optional.of(user));
     Mockito.when(userDao.findById(1L)).thenReturn(Optional.of(user));
 
@@ -288,7 +304,7 @@ public class UserControllerTests {
                         """
                         {
                           "username": "alice",
-                          "password": "secret123"
+                          "password": "SecretMonkey1028@"
                         }
                         """))
             .andExpect(status().isOk())

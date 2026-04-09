@@ -39,6 +39,7 @@ public class DatabaseService implements InitializingBean {
   public void afterPropertiesSet() throws Exception {
     Path imagesDir = Paths.get(imagesDirPath);
     syncDiskImagesToDatabase(imagesDir);
+    imageService.refreshMissingHogDescriptors();
   }
 
   /**

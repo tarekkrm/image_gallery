@@ -303,10 +303,10 @@ public class ImageController {
     }
 
     // 2. Check that the descriptor type is supported.
-    List<String> validDescriptors = List.of("rgb", "hsv", "gradient");
+    List<String> validDescriptors = List.of("rgb", "hsv", "gradient", "hog");
     if (!validDescriptors.contains(descriptor.toLowerCase())) {
       return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-          .body(Map.of("error", "Invalid descriptor. Accepted values: rgb, hsv, gradient."));
+          .body(Map.of("error", "Invalid descriptor. Accepted values: rgb, hsv, gradient, hog."));
     }
 
     // 3. Retrieve and return the list of similar images.

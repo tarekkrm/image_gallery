@@ -29,7 +29,7 @@ A client-server application for image management, session-based authentication, 
 - Protected image actions: upload, delete, add keyword, delete keyword
 - Image upload, listing, metadata retrieval, and download
 - Keyword tagging and filtered search
-- Visual similarity search using `rgb`, `hsv`, or `gradient` descriptors
+- Visual similarity search using `rgb`, `hsv`, `gradient`, or `hog` descriptors
 
 ---
 
@@ -202,7 +202,7 @@ The project follows a 3-tier architecture.
 ### Business Logic Layer - `ImageService`, `DescriptorService`, `UserService`, `SessionService`
 
 - `ImageService` handles image decoding, descriptor extraction, persistence coordination, and metadata projection
-- `DescriptorService` computes normalized `rgb`, `hsv`, and `gradient` histograms
+- `DescriptorService` computes normalized `rgb`, `hsv`, and `gradient` histograms plus a HOG descriptor
 - `UserService` validates registration input, hashes passwords with BCrypt, and authenticates users
 - `SessionService` opens, resolves, and invalidates authenticated HTTP sessions
 
@@ -247,7 +247,7 @@ The project follows a 3-tier architecture.
 | Method | Endpoint | Description | Success | Error |
 |--------|----------|-------------|---------|-------|
 | GET | `/images/search` | Search images by attributes | 200 | 404 |
-| GET | `/images/{id}/similar` | Get visually similar images | 200 | 400, 404 |
+| GET | `/images/{id}/similar` | Get visually similar images with `rgb`, `hsv`, `gradient`, or `hog` descriptors | 200 | 400, 404 |
 
 ### Protected Operations
 
@@ -292,13 +292,27 @@ Returns the `N` most visually similar images to a given image, ordered by ascend
 
 | Parameter | Required | Description |
 |-----------|----------|-------------|
-| `descriptor` | yes | `rgb`, `hsv`, or `gradient` |
+| `descriptor` | yes | `rgb`, `hsv`, `gradient`, or `hog` |
 | `number` | no | Number of results to return (default: `10`) |
 
-Example:
+The same endpoint is used for the new HOG-based similarity method. Set `descriptor=hog` to compare images by local gradient structure instead of global color distribution.
+
+Manual usage:
+
+1. Start the backend with the latest version of the code.
+2. Make sure you already have at least two indexed images in the database.
+3. List available images to find a source ID:
 
 ```bash
+curl "http://localhost:8080/images"
+```
+
+4. Call the similarity endpoint with the image ID and the descriptor you want:
+
+```bash
+curl "http://localhost:8080/images/42/similar?descriptor=rgb&number=5"
 curl "http://localhost:8080/images/42/similar?descriptor=hsv&number=5"
+curl "http://localhost:8080/images/42/similar?descriptor=hog&number=5"
 ```
 
 Response format:
@@ -310,7 +324,18 @@ Response format:
 ]
 ```
 
-A lower score means higher similarity.
+How to interpret the score:
+
+- The `score` is a distance, not a percentage.
+- A lower score means higher similarity.
+- A score of `0.0` means the stored descriptors are identical.
+- A higher score means the image is less similar.
+
+Notes for the HOG method:
+
+- `hog` is usually more useful when you want to compare shapes, edges, and object structure.
+- It is less sensitive to color changes than `rgb` or `hsv`.
+- Existing images indexed before the HOG update get their missing HOG descriptor recomputed when the backend starts.
 
 ---
 
@@ -328,15 +353,17 @@ Typical authentication flow:
 
 ## Image Descriptors
 
-Three normalized histograms are computed on upload:
+Four descriptors are computed on upload:
 
 | Descriptor | Dimensions | Description |
 |------------|------------|-------------|
 | RGB Histogram | 512 (`8 x 8 x 8`) | Color distribution across RGB channels |
 | HSV Histogram | 96 (`12 x 8`) | Hue and saturation distribution |
 | Gradient Histogram | 256 | Texture and shape information derived from Sobel gradients |
+| HOG Descriptor | 3780 | Histogram of Oriented Gradients on a `64 x 128` resized grayscale image, using `8 x 8` cells and `2 x 2` normalized blocks |
 
-All histograms are normalized by total pixel count so descriptor values sum to `1.0`.
+`rgb`, `hsv`, and `gradient` histograms are normalized by total pixel count so their values sum to `1.0`.
+The `hog` descriptor uses block-wise L2 normalization, so its values do not sum to `1.0`.
 
 ---
 
@@ -372,7 +399,8 @@ CREATE TABLE descriptors (
   img_id BIGINT PRIMARY KEY REFERENCES images(id) ON DELETE CASCADE,
   rgb_hist vector(512),
   hsv_hist vector(96),
-  gradient_hist vector(256)
+  gradient_hist vector(256),
+  hog_hist vector(3780)
 );
 ```
 

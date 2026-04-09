@@ -278,3 +278,50 @@ export async function deleteKeyword(
     throw error;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Likes
+// ---------------------------------------------------------------------------
+
+/**
+ * Like status payload returned by the {@code GET /images/{id}/likes} endpoint.
+ */
+export interface LikeStatus {
+  /** Total number of likes the image has received. */
+  count: number;
+  /** Whether the currently authenticated user has liked this image. */
+  liked: boolean;
+}
+
+/**
+ * Records a like from the authenticated user on the given image.
+ *
+ * @param imageId identifier of the image to like
+ * @returns promise resolved when the request completes
+ * @throws on 401 (not authenticated) or 409 (already liked)
+ */
+export async function likeImage(imageId: number): Promise<void> {
+  await axios.post(`/images/${imageId}/like`);
+}
+
+/**
+ * Removes the like placed by the authenticated user on the given image.
+ *
+ * @param imageId identifier of the image to unlike
+ * @returns promise resolved when the request completes
+ * @throws on 401 (not authenticated) or 404 (not liked)
+ */
+export async function unlikeImage(imageId: number): Promise<void> {
+  await axios.delete(`/images/${imageId}/like`);
+}
+
+/**
+ * Returns the like count for an image and whether the current user has liked it.
+ *
+ * @param imageId identifier of the image to query
+ * @returns like status containing the total count and the current user's like state
+ */
+export async function getLikeStatus(imageId: number): Promise<LikeStatus> {
+  const response = await axios.get(`/images/${imageId}/likes`);
+  return response.data;
+}

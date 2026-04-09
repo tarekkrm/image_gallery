@@ -357,6 +357,103 @@ public class ImageController {
   }
 
   /**
+   * Records a like from the authenticated user on the given image.
+   *
+   * <p>Expected status codes:
+   *
+   * <ul>
+   *   <li>204 No Content — like successfully recorded
+   *   <li>401 Unauthorized — user not authenticated
+   *   <li>404 Not Found — image does not exist
+   *   <li>409 Conflict — the user has already liked this image
+   * </ul>
+   *
+   * @param id identifier of the image to like
+   * @param request current servlet request used to resolve the authenticated user
+   * @return HTTP response with the appropriate status
+   */
+  @RequestMapping(value = "/images/{id}/like", method = RequestMethod.POST)
+  public ResponseEntity<?> likeImage(@PathVariable long id, HttpServletRequest request) {
+    Optional<User> userOpt = sessionService.getAuthenticatedUser(request);
+    if (userOpt.isEmpty()) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Authentication required.");
+    }
+
+    if (imageDao.retrieve(id).isEmpty()) {
+      return ResponseEntity.notFound().build();
+    }
+
+    try {
+      imageDao.addLike(userOpt.get().id(), id);
+      return ResponseEntity.noContent().build();
+    } catch (IllegalStateException e) {
+      // The user already liked this image — return 409 Conflict as specified.
+      return ResponseEntity.status(HttpStatus.CONFLICT).body("Image already liked.");
+    }
+  }
+
+  /**
+   * Removes the like placed by the authenticated user on the given image.
+   *
+   * <p>Expected status codes:
+   *
+   * <ul>
+   *   <li>204 No Content — like successfully removed
+   *   <li>401 Unauthorized — user not authenticated
+   *   <li>404 Not Found — image does not exist or was not liked by this user
+   * </ul>
+   *
+   * @param id identifier of the image to unlike
+   * @param request current servlet request used to resolve the authenticated user
+   * @return HTTP response with the appropriate status
+   */
+  @RequestMapping(value = "/images/{id}/like", method = RequestMethod.DELETE)
+  public ResponseEntity<?> unlikeImage(@PathVariable long id, HttpServletRequest request) {
+    Optional<User> userOpt = sessionService.getAuthenticatedUser(request);
+    if (userOpt.isEmpty()) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Authentication required.");
+    }
+
+    if (imageDao.retrieve(id).isEmpty()) {
+      return ResponseEntity.notFound().build();
+    }
+
+    try {
+      imageDao.removeLike(userOpt.get().id(), id);
+      return ResponseEntity.noContent().build();
+    } catch (IllegalStateException e) {
+      // No existing like for this (user, image) pair — return 404 Not Found.
+      return ResponseEntity.notFound().build();
+    }
+  }
+
+  /**
+   * Returns the like count for an image and whether the current session user has liked it.
+   *
+   * <p>The {@code liked} field is always {@code false} for unauthenticated visitors.
+   *
+   * @param id identifier of the image
+   * @param request current servlet request used to resolve the optional authenticated user
+   * @return JSON object with {@code count} and {@code liked} fields, or 404 when image is missing
+   */
+  @GetMapping(value = "/images/{id}/likes", produces = MediaType.APPLICATION_JSON_VALUE)
+  @ResponseBody
+  public ResponseEntity<?> getLikeStatus(@PathVariable long id, HttpServletRequest request) {
+    if (imageDao.retrieve(id).isEmpty()) {
+      return ResponseEntity.notFound().build();
+    }
+
+    int count = imageDao.getLikeCount(id);
+    Optional<User> userOpt = sessionService.getAuthenticatedUser(request);
+    boolean liked = userOpt.isPresent() && imageDao.hasLiked(userOpt.get().id(), id);
+
+    ObjectNode node = mapper.createObjectNode();
+    node.put("count", count);
+    node.put("liked", liked);
+    return ResponseEntity.ok(node);
+  }
+
+  /**
    * Ensures the current request is associated with an authenticated session.
    *
    * @param request current servlet request used to resolve the authenticated user

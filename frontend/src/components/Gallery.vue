@@ -10,8 +10,12 @@ import {
   addKeyword,
   deleteKeyword,
   searchImageIds,
+  likeImage,
+  unlikeImage,
+  getLikeStatus,
   type Image,
   type ImageMetadata,
+  type LikeStatus,
 } from "../http-api";
 import { currentUser } from "../auth";
 import ImageCarousel from "./ImageCarousel.vue";
@@ -42,6 +46,11 @@ const allKeywords = ref<string[]>([]);
 const newKeyword = ref("");
 const keywordError = ref("");
 const keywordSuccess = ref("");
+
+// Banana (like) state for the currently selected image.
+const bananaCount = ref(0);
+const userHasBananaed = ref(false);
+const bananaError = ref("");
 
 // Search/filter state for the gallery view.
 const allImages = ref<Image[]>([]); // To keep a full local copy
@@ -300,6 +309,57 @@ const resetSearch = () => {
   images.value = [...allImages.value];
 };
 
+/**
+ * Loads the banana (like) count and the authenticated user's like state for the selected image.
+ *
+ * @param id identifier of the selected image
+ */
+const loadBananaStatus = async (id: number) => {
+  try {
+    const status: LikeStatus = await getLikeStatus(id);
+    bananaCount.value = status.count;
+    userHasBananaed.value = status.liked;
+  } catch (error) {
+    // Non-critical — silently reset to safe defaults on failure.
+    bananaCount.value = 0;
+    userHasBananaed.value = false;
+  }
+};
+
+/**
+ * Toggles the banana (like) state for the currently selected image.
+ * Optimistically updates the local counter and reverts on network error.
+ */
+const toggleBanana = async () => {
+  if (!canManageImages.value || !selectedImage.value) return;
+
+  bananaError.value = "";
+
+  // Optimistic update — flip the state immediately for a snappier feel.
+  const wasBananaed = userHasBananaed.value;
+  userHasBananaed.value = !wasBananaed;
+  bananaCount.value += wasBananaed ? -1 : 1;
+
+  try {
+    if (wasBananaed) {
+      await unlikeImage(selectedImage.value.id);
+    } else {
+      await likeImage(selectedImage.value.id);
+    }
+  } catch (error: any) {
+    // Revert the optimistic update on failure and show an error message.
+    userHasBananaed.value = wasBananaed;
+    bananaCount.value += wasBananaed ? 1 : -1;
+    bananaError.value =
+      error.response?.status === 409
+        ? "Already bananaed."
+        : "Could not update. Try again.";
+    setTimeout(() => {
+      bananaError.value = "";
+    }, 3000);
+  }
+};
+
 // Zoom state ----------------------------------------------------------------
 const zoomLevel = ref(1);
 const zoomOffset = ref({ x: 0, y: 0 });
@@ -448,6 +508,7 @@ watch(
         resetFilter();
         loadMetaData(newId);
         loadSimilarImages(newId);
+        loadBananaStatus(newId);
       }
   },
 );
@@ -627,7 +688,22 @@ onMounted(() => {
 
           <hr class="separator" />
 
-          <section class="settings">
+          <!-- Banana section — visible to all; interactive only when authenticated -->
+          <section class="banana-section">
+            <button
+              v-if="canManageImages"
+              class="banana-btn"
+              :class="{ bananaed: userHasBananaed }"
+              @click="toggleBanana"
+              :title="userHasBananaed ? 'Remove banana' : 'Give a banana'"
+            >
+              🍌 <span class="banana-count">{{ bananaCount }}</span>
+            </button>
+            <span v-else class="banana-count-static">🍌 {{ bananaCount }}</span>
+            <p v-if="bananaError" class="banana-error">{{ bananaError }}</p>
+          </section>
+
+          <hr class="separator" />
             <h3>Similarity Search</h3>
             <div class="control-group">
               <label
@@ -643,7 +719,7 @@ onMounted(() => {
                 <option value="gradient">Gradient</option>
               </select>
             </div>
-          </section>
+          
 
           <button class="download-btn" @click="downloadImage(selectedImage)">
             ⬇️ Download Original
@@ -1166,7 +1242,46 @@ onMounted(() => {
   background: #4f46e5;
 }
 
-.image-focus img {
-  transition: filter 0.3s ease;
+/* Banana section */
+.banana-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.banana-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border: 2px solid #e2e8f0;
+  border-radius: 20px;
+  background: #f8fafc;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+  color: #475569;
+  transition: all 0.2s;
+}
+.banana-btn:hover {
+  border-color: #f59e0b;
+  background: #fffbeb;
+  color: #d97706;
+}
+.banana-btn.bananaed {
+  border-color: #f59e0b;
+  background: #fffbeb;
+  color: #d97706;
+}
+.banana-count {
+  font-size: 14px;
+}
+.banana-count-static {
+  font-size: 14px;
+  color: #94a3b8;
+}
+.banana-error {
+  color: #dc3545;
+  font-size: 12px;
+  margin: 0;
 }
 </style>

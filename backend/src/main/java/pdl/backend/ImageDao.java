@@ -452,6 +452,110 @@ public class ImageDao implements Dao<Image>, InitializingBean {
   }
 
   /**
+   * Returns whether the given user has already liked the given image.
+   *
+   * @param userId identifier of the user
+   * @param imageId identifier of the image
+   * @return {@code true} when a like row exists for this (user, image) pair
+   */
+  public boolean hasLiked(long userId, long imageId) {
+    Integer count =
+        jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM "
+                + qualifiedTable("image_likes")
+                + " WHERE user_id = ? AND image_id = ?",
+            Integer.class,
+            userId,
+            imageId);
+    return count != null && count > 0;
+  }
+
+  /**
+   * Records a like from a user for the given image.
+   *
+   * <p>Throws {@link IllegalStateException} when the user has already liked the image so the caller
+   * can map it to a 409 Conflict response.
+   *
+   * @param userId identifier of the user liking the image
+   * @param imageId identifier of the image being liked
+   * @throws IllegalStateException if the like already exists
+   */
+  public void addLike(long userId, long imageId) {
+    if (hasLiked(userId, imageId)) {
+      throw new IllegalStateException("User " + userId + " already liked image " + imageId);
+    }
+    jdbcTemplate.update(
+        "INSERT INTO " + qualifiedTable("image_likes") + " (user_id, image_id) VALUES (?, ?)",
+        userId,
+        imageId);
+  }
+
+  /**
+   * Removes the like placed by the given user on the given image.
+   *
+   * <p>Throws {@link IllegalStateException} when no matching like row exists so the caller can map
+   * it to a 404 Not Found response.
+   *
+   * @param userId identifier of the user removing the like
+   * @param imageId identifier of the image being unliked
+   * @throws IllegalStateException if no like exists for this (user, image) pair
+   */
+  public void removeLike(long userId, long imageId) {
+    if (!hasLiked(userId, imageId)) {
+      throw new IllegalStateException("User " + userId + " has not liked image " + imageId);
+    }
+    jdbcTemplate.update(
+        "DELETE FROM " + qualifiedTable("image_likes") + " WHERE user_id = ? AND image_id = ?",
+        userId,
+        imageId);
+  }
+
+  /**
+   * Returns the total number of likes recorded for the given image.
+   *
+   * @param imageId identifier of the image
+   * @return total like count
+   */
+  public int getLikeCount(long imageId) {
+    Integer count =
+        jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM " + qualifiedTable("image_likes") + " WHERE image_id = ?",
+            Integer.class,
+            imageId);
+    return count != null ? count : 0;
+  }
+
+  /**
+   * Returns the total number of likes the given user has given across all images.
+   *
+   * @param userId identifier of the user
+   * @return total likes given by this user
+   */
+  public int getLikeCountByUser(long userId) {
+    Integer count =
+        jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM " + qualifiedTable("image_likes") + " WHERE user_id = ?",
+            Integer.class,
+            userId);
+    return count != null ? count : 0;
+  }
+
+  /**
+   * Returns the identifiers of all images liked by the given user, most recent first.
+   *
+   * @param userId identifier of the user
+   * @return list of liked image identifiers
+   */
+  public List<Long> getLikedImageIdsByUser(long userId) {
+    return jdbcTemplate.queryForList(
+        "SELECT image_id FROM "
+            + qualifiedTable("image_likes")
+            + " WHERE user_id = ? ORDER BY image_id DESC",
+        Long.class,
+        userId);
+  }
+
+  /**
    * Initializes database tables and refreshes the in-memory cache at startup.
    *
    * @throws Exception if initialization fails
@@ -592,6 +696,19 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             + "(id), "
             + "keyword varchar(255), "
             + "PRIMARY KEY (image_id, keyword))");
+
+    // Create the table storing user-to-image like associations.
+    jdbcTemplate.execute(
+        "CREATE TABLE IF NOT EXISTS "
+            + qualifiedTable("image_likes")
+            + " ("
+            + "user_id  BIGINT REFERENCES "
+            + qualifiedTable("users")
+            + "(id) ON DELETE CASCADE, "
+            + "image_id BIGINT REFERENCES "
+            + qualifiedTable("images")
+            + "(id) ON DELETE CASCADE, "
+            + "PRIMARY KEY (user_id, image_id))");
 
     // Reset the sequence when the table is empty to keep ids starting from 1.
     Integer rowCount =

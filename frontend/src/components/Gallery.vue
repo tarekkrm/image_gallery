@@ -1100,7 +1100,6 @@ onMounted(() => {
     padding: 15px;
   }
 }
-<<<<<<< HEAD
 /* Filters */
 .filter-section {
   background: white;
@@ -1188,6 +1187,4 @@ onMounted(() => {
 .image-focus img {
   transition: filter 0.3s ease;
 }
-=======
->>>>>>> 80e8a3c (add comment on db and test)
 </style>

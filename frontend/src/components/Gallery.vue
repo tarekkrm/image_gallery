@@ -349,7 +349,9 @@ const onMouseMove = (event: MouseEvent) => {
 };
 
 /** Ends the drag gesture. */
-const onMouseUp = () => { isDragging.value = false; };
+const onMouseUp = () => {
+  isDragging.value = false;
+};
 
 /** Resets zoom and pan when closing the detail view or switching images. */
 const resetZoom = () => {
@@ -358,16 +360,95 @@ const resetZoom = () => {
   isDragging.value = false;
 };
 
+// Filter state --------------------------------------------------------------
+
+interface ImageFilter {
+  id: string;
+  label: string;
+  css: string;
+}
+
+const FILTERS: ImageFilter[] = [
+  { id: "original", label: "Original", css: "none" },
+  { id: "grayscale", label: "Grayscale", css: "grayscale(100%)" },
+  { id: "sepia", label: "Sepia", css: "sepia(100%)" },
+  { id: "invert", label: "Invert", css: "invert(100%)" },
+  { id: "warm", label: "Warm", css: "sepia(40%) saturate(150%) hue-rotate(-10deg)" },
+  { id: "cool", label: "Cool", css: "saturate(120%) hue-rotate(30deg) brightness(105%)" },
+  { id: "vivid", label: "Vivid", css: "saturate(200%) contrast(110%)" },
+  { id: "dramatic", label: "Dramatic", css: "grayscale(30%) contrast(140%) brightness(90%)" },
+];
+
+const activeFilterId = ref<string>("original");
+const filterError = ref<string>("");
+
+const activeFilterCss = computed(() => {
+  const filter = FILTERS.find((f) => f.id === activeFilterId.value);
+  return filter ? filter.css : "none";
+});
+
+const applyFilter = (filterId: string) => {
+  const filter = FILTERS.find((f) => f.id === filterId);
+  if (!filter) {
+    filterError.value = `Filter "${filterId}" does not exist.`;
+    setTimeout(() => {
+      filterError.value = "";
+    }, 3000);
+    return;
+  }
+  activeFilterId.value = filterId;
+  filterError.value = "";
+};
+
+const resetFilter = () => {
+  activeFilterId.value = "original";
+  filterError.value = "";
+};
+
+const downloadWithFilter = async (image: Image) => {
+  const activeFilter = FILTERS.find((f) => f.id === activeFilterId.value);
+  if (!activeFilter || activeFilter.css === "none") return;
+
+  const response = await fetch(getImagePath(image.id));
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+
+  const img = new window.Image();
+  img.src = objectUrl;
+
+  await new Promise<void>((resolve) => {
+    img.onload = () => resolve();
+  });
+
+  const canvas = document.createElement("canvas");
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext("2d")!;
+  ctx.filter = activeFilter.css;
+  ctx.drawImage(img, 0, 0);
+
+  URL.revokeObjectURL(objectUrl);
+
+  canvas.toBlob((outputBlob) => {
+    if (!outputBlob) return;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(outputBlob);
+    link.download = `IMG_${image.name}_${activeFilterId.value}.jpg`;
+    link.click();
+  }, "image/jpeg", 0.95);
+};
+
 // Watchers ------------------------------------------------------------------
 watch(
   () => selectedImage.value?.id,
   (newId) => {
     // Opening a new image refreshes both metadata and similarity suggestions.
-    if (newId) {
-      resetZoom();
-      loadMetaData(newId);
-      loadSimilarImages(newId);
-    }
+      if (newId) {
+        resetZoom();
+        resetFilter();
+        loadMetaData(newId);
+        loadSimilarImages(newId);
+      }
   },
 );
 
@@ -477,7 +558,8 @@ onMounted(() => {
             :alt="selectedImage.name"
             :style="{
               transform: `scale(${zoomLevel}) translate(${zoomOffset.x / zoomLevel}px, ${zoomOffset.y / zoomLevel}px)`,
-              transition: isDragging ? 'none' : 'transform 0.15s ease',
+              transition: isDragging ? 'none' : 'transform 0.15s ease, filter 0.3s ease',
+              filter: activeFilterCss,
             }"
           />
           <div class="zoom-indicator" v-if="zoomLevel > 1">
@@ -568,6 +650,34 @@ onMounted(() => {
           </button>
         </aside>
       </div>
+
+      <!-- Filter panel — displayed below the image/sidebar row -->
+      <section class="filter-section">
+        <h3>Image Filters</h3>
+        <p v-if="filterError" class="filter-error">{{ filterError }}</p>
+        <div class="filter-grid">
+          <button
+            v-for="filter in FILTERS"
+            :key="filter.id"
+            class="filter-btn"
+            :class="{ active: activeFilterId === filter.id }"
+            @click="applyFilter(filter.id)"
+          >
+            <span
+              class="filter-preview"
+              :style="{ filter: filter.css === 'none' ? '' : filter.css }"
+            >🖼</span>
+            <span class="filter-label">{{ filter.label }}</span>
+          </button>
+        </div>
+        <button
+          v-if="activeFilterId !== 'original'"
+          class="download-filter-btn"
+          @click="downloadWithFilter(selectedImage)"
+        >
+          ⬇️ Download with {{ FILTERS.find(f => f.id === activeFilterId)?.label }} filter
+        </button>
+      </section>
 
       <section class="similar-section">
         <h3>Similar Results</h3>
@@ -971,5 +1081,92 @@ onMounted(() => {
     width: 100%;
     padding: 15px;
   }
+}
+/* Filters */
+.filter-section {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 20px 25px;
+}
+
+.filter-section h3 {
+  margin: 0 0 15px 0;
+  font-size: 15px;
+  color: #1e293b;
+}
+
+.filter-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.filter-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border: 2px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  cursor: pointer;
+  transition: all 0.2s;
+  min-width: 72px;
+}
+
+.filter-btn:hover {
+  border-color: #6366f1;
+  background: #f0f4ff;
+}
+
+.filter-btn.active {
+  border-color: #6366f1;
+  background: #e0e7ff;
+}
+
+.filter-preview {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.filter-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.filter-btn.active .filter-label {
+  color: #4f46e5;
+}
+
+.filter-error {
+  color: #dc3545;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
+.download-filter-btn {
+  margin-top: 15px;
+  width: 100%;
+  padding: 12px;
+  background: #6366f1;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.download-filter-btn:hover {
+  background: #4f46e5;
+}
+
+.image-focus img {
+  transition: filter 0.3s ease;
 }
 </style>

@@ -46,6 +46,8 @@ public class UserControllerTests {
   @MockitoBean private ImageDao imageDao;
   @MockitoBean private ImageService imageService;
   @MockitoBean private UserDao userDao;
+  @MockitoBean private CommentService commentService;
+  @MockitoBean private CommentDao commentDao;
 
   /** Resets the default mocked DAO behavior before each controller scenario. */
   @BeforeEach

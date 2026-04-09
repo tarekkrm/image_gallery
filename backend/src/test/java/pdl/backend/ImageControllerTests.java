@@ -47,6 +47,8 @@ public class ImageControllerTests {
   @MockitoBean private Image image;
   @MockitoBean private ImageService imageService;
   @MockitoBean private UserDao userDao;
+  @MockitoBean private CommentService commentService;
+  @MockitoBean private CommentDao commentDao;
   @Autowired private ObjectMapper objectMapper;
 
   @Autowired private MockMvc mockMvc;

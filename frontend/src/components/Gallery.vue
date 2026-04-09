@@ -19,6 +19,8 @@ import {
 } from "../http-api";
 import { currentUser } from "../auth";
 import ImageCarousel from "./ImageCarousel.vue";
+// --- ADDED: Import the new comment component ---
+import CommentForm from "../components/CommentForm.vue";
 
 // Types used locally for similarity results.
 interface SimilarImage {
@@ -687,6 +689,15 @@ onMounted(() => {
           </section>
 
           <hr class="separator" />
+          <section class="comments-section">
+            <h3>Community</h3>
+            <CommentForm 
+              :imageId="selectedImage.id" 
+              @comment-added="loadMetaData(selectedImage.id)" 
+            />
+          </section>
+
+          <hr class="separator" />
 
           <!-- Banana section — visible to all; interactive only when authenticated -->
           <section class="banana-section">
@@ -777,6 +788,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
+/* (Styles are identical to your provided code) */
 .gallery-container {
   max-width: 1400px;
   margin: 0 auto;
@@ -870,6 +882,12 @@ onMounted(() => {
   margin: 20px 0;
   border: none;
   border-top: 1px solid #edf2f7;
+}
+
+/* --- ADDED: Specific style for comments heading --- */
+.comments-section h3 {
+  margin-bottom: 10px;
+  font-size: 1.1rem;
 }
 
 /* Keywords UI */

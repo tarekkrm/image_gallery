@@ -640,6 +640,23 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             + "width INT,"
             + "height INT)");
 
+    jdbcTemplate.execute(
+        "CREATE TABLE IF NOT EXISTS "
+            + qualifiedTable("comments")
+            + " ("
+            + "id BIGSERIAL PRIMARY KEY, "
+            + "user_id BIGINT NOT NULL, "
+            + "image_id BIGINT NOT NULL, "
+            + "content TEXT NOT NULL, "
+            + "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, "
+            + "FOREIGN KEY (user_id) REFERENCES "
+            + qualifiedTable("users")
+            + "(id) ON DELETE CASCADE, "
+            + "FOREIGN KEY (image_id) REFERENCES "
+            + qualifiedTable("images")
+            + "(id) ON DELETE CASCADE"
+            + ")");
+
     if (usesPostgreSql()) {
       jdbcTemplate.execute("CREATE EXTENSION IF NOT EXISTS vector;");
       jdbcTemplate.execute(

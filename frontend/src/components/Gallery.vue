@@ -183,6 +183,7 @@ const openImage = (image: Image) => {
  */
 const closeDetail = () => {
   selectedImage.value = null;
+  resetZoom();
 };
 
 /**
@@ -299,12 +300,71 @@ const resetSearch = () => {
   images.value = [...allImages.value];
 };
 
+// Zoom state ----------------------------------------------------------------
+const zoomLevel = ref(1);
+const zoomOffset = ref({ x: 0, y: 0 });
+const isDragging = ref(false);
+const dragStart = ref({ x: 0, y: 0 });
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 5;
+
+/**
+ * Handles mouse wheel events to zoom in or out on the selected image.
+ *
+ * @param event wheel event triggered on the image container
+ */
+const onWheel = (event: WheelEvent) => {
+  event.preventDefault();
+  const delta = event.deltaY > 0 ? -0.2 : 0.2;
+  const newZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoomLevel.value + delta));
+  if (newZoom === MIN_ZOOM) zoomOffset.value = { x: 0, y: 0 };
+  zoomLevel.value = newZoom;
+};
+
+/**
+ * Starts tracking a drag gesture for panning the zoomed image.
+ *
+ * @param event mouse down event on the image container
+ */
+const onMouseDown = (event: MouseEvent) => {
+  if (zoomLevel.value <= MIN_ZOOM) return;
+  isDragging.value = true;
+  dragStart.value = {
+    x: event.clientX - zoomOffset.value.x,
+    y: event.clientY - zoomOffset.value.y,
+  };
+};
+
+/**
+ * Updates the pan offset while the user drags the zoomed image.
+ *
+ * @param event mouse move event on the image container
+ */
+const onMouseMove = (event: MouseEvent) => {
+  if (!isDragging.value) return;
+  zoomOffset.value = {
+    x: event.clientX - dragStart.value.x,
+    y: event.clientY - dragStart.value.y,
+  };
+};
+
+/** Ends the drag gesture. */
+const onMouseUp = () => { isDragging.value = false; };
+
+/** Resets zoom and pan when closing the detail view or switching images. */
+const resetZoom = () => {
+  zoomLevel.value = 1;
+  zoomOffset.value = { x: 0, y: 0 };
+  isDragging.value = false;
+};
+
 // Watchers ------------------------------------------------------------------
 watch(
   () => selectedImage.value?.id,
   (newId) => {
     // Opening a new image refreshes both metadata and similarity suggestions.
     if (newId) {
+      resetZoom();
       loadMetaData(newId);
       loadSimilarImages(newId);
     }
@@ -403,11 +463,29 @@ onMounted(() => {
       </div>
 
       <div class="main-detail-content">
-        <div class="image-focus">
+        <div
+          class="image-focus"
+          @wheel.prevent="onWheel"
+          @mousedown="onMouseDown"
+          @mousemove="onMouseMove"
+          @mouseup="onMouseUp"
+          @mouseleave="onMouseUp"
+          :class="{ dragging: isDragging, zoomed: zoomLevel > 1 }"
+        >
           <img
             :src="getImagePath(selectedImage.id)"
             :alt="selectedImage.name"
+            :style="{
+              transform: `scale(${zoomLevel}) translate(${zoomOffset.x / zoomLevel}px, ${zoomOffset.y / zoomLevel}px)`,
+              transition: isDragging ? 'none' : 'transform 0.15s ease',
+            }"
           />
+          <div class="zoom-indicator" v-if="zoomLevel > 1">
+            {{ Math.round(zoomLevel * 100) }}%
+          </div>
+          <div class="zoom-hint" v-if="zoomLevel === 1">
+            🔍 Scroll to zoom
+          </div>
         </div>
 
         <aside class="side-panel">
@@ -539,12 +617,57 @@ onMounted(() => {
   border-radius: 16px;
   display: flex;
   justify-content: center;
+  overflow: hidden;
+  position: relative;
+  cursor: zoom-in;
+  user-select: none;
 }
+
+.image-focus.zoomed {
+  cursor: grab;
+}
+
+.image-focus.dragging {
+  cursor: grabbing;
+}
+
 .image-focus img {
   max-width: 100%;
   max-height: 70vh;
   object-fit: contain;
   border-radius: 8px;
+  transform-origin: center center;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.zoom-indicator {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: rgba(0, 0, 0, 0.6);
+  color: white;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 20px;
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
+.zoom-hint {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.5);
+  color: rgba(255,255,255,0.7);
+  font-size: 11px;
+  padding: 4px 12px;
+  border-radius: 20px;
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+  transition: opacity 0.3s;
 }
 
 /* Side Panel */

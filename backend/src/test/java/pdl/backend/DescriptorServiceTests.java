@@ -122,4 +122,37 @@ public class DescriptorServiceTests {
     // Pure red maps to the highest red bucket with empty green and blue buckets.
     assertEquals(1.0f, hist[448], 0.001f, "Image must be full red");
   }
+
+  @Test
+  public void testHogDescriptorLengthAndUniformImage() {
+    GrayU8 image = new GrayU8(32, 32);
+    ImageMiscOps.fill(image, 42);
+
+    float[] descriptor = service.computeSpatialHistogram(image);
+
+    assertEquals(DescriptorService.HOG_DESCRIPTOR_LENGTH, descriptor.length);
+    for (float value : descriptor) {
+      assertEquals(0.0f, value, 0.0001f, "uniform images should have no gradient energy");
+    }
+  }
+
+  @Test
+  public void testHogBlocksAreL2Normalized() {
+    GrayU8 image = new GrayU8(64, 128);
+    for (int y = 0; y < image.height; y++) {
+      for (int x = 0; x < image.width; x++) {
+        image.set(x, y, Math.min(255, x * 4));
+      }
+    }
+
+    float[] descriptor = service.computeSpatialHistogram(image);
+
+    assertEquals(DescriptorService.HOG_DESCRIPTOR_LENGTH, descriptor.length);
+    double squaredNorm = 0.0;
+    for (int i = 0; i < 36; i++) {
+      squaredNorm += descriptor[i] * descriptor[i];
+    }
+    assertEquals(
+        1.0, Math.sqrt(squaredNorm), 0.0001, "each non-empty HOG block must be L2-normalized");
+  }
 }

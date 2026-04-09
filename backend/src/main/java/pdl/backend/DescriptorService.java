@@ -15,6 +15,19 @@ import org.springframework.stereotype.Service;
 @Service
 public class DescriptorService {
   private static final int BINS = 256;
+  private static final int HOG_WINDOW_WIDTH = 64;
+  private static final int HOG_WINDOW_HEIGHT = 128;
+  private static final int HOG_CELL_SIZE = 8;
+  private static final int HOG_BLOCK_SIZE = 2;
+  private static final int HOG_ORIENTATION_BINS = 9;
+  private static final double HOG_BIN_WIDTH_DEGREES = 180.0 / HOG_ORIENTATION_BINS;
+
+  public static final int HOG_DESCRIPTOR_LENGTH =
+      ((HOG_WINDOW_WIDTH / HOG_CELL_SIZE) - HOG_BLOCK_SIZE + 1)
+          * ((HOG_WINDOW_HEIGHT / HOG_CELL_SIZE) - HOG_BLOCK_SIZE + 1)
+          * HOG_BLOCK_SIZE
+          * HOG_BLOCK_SIZE
+          * HOG_ORIENTATION_BINS;
 
   /**
    * Normalizes a histogram so values represent pixel proportions instead of raw counts.
@@ -120,6 +133,122 @@ public class DescriptorService {
     }
 
     return normalize(hist, hsvImage.width, hsvImage.height);
+  }
+
+  /**
+   * Resizes the grayscale image to the canonical 64×128 HOG window using bilinear interpolation.
+   */
+  private GrayU8 resizeForHog(GrayU8 image) {
+    GrayU8 resized = new GrayU8(HOG_WINDOW_WIDTH, HOG_WINDOW_HEIGHT);
+
+    if (image.width == 0 || image.height == 0) {
+      return resized;
+    }
+
+    for (int y = 0; y < HOG_WINDOW_HEIGHT; y++) {
+      double sourceY =
+          HOG_WINDOW_HEIGHT == 1 ? 0.0 : y * (image.height - 1.0) / (HOG_WINDOW_HEIGHT - 1.0);
+      int y0 = (int) Math.floor(sourceY);
+      int y1 = Math.min(y0 + 1, image.height - 1);
+      double wy = sourceY - y0;
+
+      for (int x = 0; x < HOG_WINDOW_WIDTH; x++) {
+        double sourceX =
+            HOG_WINDOW_WIDTH == 1 ? 0.0 : x * (image.width - 1.0) / (HOG_WINDOW_WIDTH - 1.0);
+        int x0 = (int) Math.floor(sourceX);
+        int x1 = Math.min(x0 + 1, image.width - 1);
+        double wx = sourceX - x0;
+
+        double top = image.get(x0, y0) * (1.0 - wx) + image.get(x1, y0) * wx;
+        double bottom = image.get(x0, y1) * (1.0 - wx) + image.get(x1, y1) * wx;
+        int interpolated = (int) Math.round(top * (1.0 - wy) + bottom * wy);
+        resized.set(x, y, interpolated);
+      }
+    }
+
+    return resized;
+  }
+
+  /** Returns a grayscale value while replicating the closest border pixel outside the image. */
+  private int getClamped(GrayU8 image, int x, int y) {
+    int clampedX = Math.max(0, Math.min(x, image.width - 1));
+    int clampedY = Math.max(0, Math.min(y, image.height - 1));
+    return image.get(clampedX, clampedY);
+  }
+
+  /**
+   * Computes a Dalal-Triggs-style HOG descriptor on the whole image.
+   *
+   * <p>The image is first resized to 64×128, then divided into 8×8 cells. Each pixel votes with its
+   * gradient magnitude into two consecutive unsigned-orientation bins over [0°, 180°). The final
+   * descriptor concatenates all 2×2-cell blocks with a one-cell stride, yielding 3780 values.
+   *
+   * @param image grayscale image used to compute the descriptor
+   * @return block-normalized HOG descriptor vector of size 3780
+   */
+  public float[] computeSpatialHistogram(GrayU8 image) {
+    GrayU8 resized = resizeForHog(image);
+    int cellsX = HOG_WINDOW_WIDTH / HOG_CELL_SIZE;
+    int cellsY = HOG_WINDOW_HEIGHT / HOG_CELL_SIZE;
+    float[][][] cellHistograms = new float[cellsY][cellsX][HOG_ORIENTATION_BINS];
+
+    for (int y = 0; y < HOG_WINDOW_HEIGHT; y++) {
+      for (int x = 0; x < HOG_WINDOW_WIDTH; x++) {
+        double dx = getClamped(resized, x + 1, y) - getClamped(resized, x - 1, y);
+        double dy = getClamped(resized, x, y + 1) - getClamped(resized, x, y - 1);
+        double magnitude = Math.sqrt(dx * dx + dy * dy);
+
+        double angleDegrees = Math.toDegrees(Math.atan2(dy, dx));
+        if (angleDegrees < 0.0) {
+          angleDegrees += 180.0;
+        }
+        if (angleDegrees >= 180.0) {
+          angleDegrees -= 180.0;
+        }
+
+        int primaryBin = (int) (angleDegrees / HOG_BIN_WIDTH_DEGREES);
+        if (primaryBin >= HOG_ORIENTATION_BINS) {
+          primaryBin = HOG_ORIENTATION_BINS - 1;
+        }
+        int secondaryBin = (primaryBin + 1) % HOG_ORIENTATION_BINS;
+        double binStart = primaryBin * HOG_BIN_WIDTH_DEGREES;
+        double secondaryWeight = (angleDegrees - binStart) / HOG_BIN_WIDTH_DEGREES;
+        double primaryWeight = 1.0 - secondaryWeight;
+
+        int cellX = x / HOG_CELL_SIZE;
+        int cellY = y / HOG_CELL_SIZE;
+        cellHistograms[cellY][cellX][primaryBin] += (float) (magnitude * primaryWeight);
+        cellHistograms[cellY][cellX][secondaryBin] += (float) (magnitude * secondaryWeight);
+      }
+    }
+
+    float[] descriptor = new float[HOG_DESCRIPTOR_LENGTH];
+    int blockIndex = 0;
+    for (int blockY = 0; blockY <= cellsY - HOG_BLOCK_SIZE; blockY++) {
+      for (int blockX = 0; blockX <= cellsX - HOG_BLOCK_SIZE; blockX++) {
+        double squaredNorm = 0.0;
+        for (int localY = 0; localY < HOG_BLOCK_SIZE; localY++) {
+          for (int localX = 0; localX < HOG_BLOCK_SIZE; localX++) {
+            for (int bin = 0; bin < HOG_ORIENTATION_BINS; bin++) {
+              double value = cellHistograms[blockY + localY][blockX + localX][bin];
+              squaredNorm += value * value;
+            }
+          }
+        }
+
+        double norm = Math.sqrt(squaredNorm);
+        for (int localY = 0; localY < HOG_BLOCK_SIZE; localY++) {
+          for (int localX = 0; localX < HOG_BLOCK_SIZE; localX++) {
+            for (int bin = 0; bin < HOG_ORIENTATION_BINS; bin++) {
+              double value = cellHistograms[blockY + localY][blockX + localX][bin];
+              descriptor[blockIndex++] = norm == 0.0 ? 0.0f : (float) (value / norm);
+            }
+          }
+        }
+      }
+    }
+
+    return descriptor;
   }
 
   /**

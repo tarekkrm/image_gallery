@@ -134,6 +134,41 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     return Boolean.TRUE.equals(postgres);
   }
 
+  /** Migrates the stored HOG column to the descriptor size expected by the current code. */
+  private void ensurePostgreSqlHogColumnDimension() {
+    String currentType =
+        jdbcTemplate.query(
+            """
+            SELECT format_type(a.atttypid, a.atttypmod)
+            FROM pg_attribute a
+            JOIN pg_class c ON a.attrelid = c.oid
+            JOIN pg_namespace n ON c.relnamespace = n.oid
+            WHERE n.nspname = ?
+              AND c.relname = ?
+              AND a.attname = ?
+              AND a.attnum > 0
+              AND NOT a.attisdropped
+            """,
+            rs -> rs.next() ? rs.getString(1) : null,
+            schemaName(),
+            "descriptors",
+            "hog_hist");
+
+    String expectedType = "vector(" + DescriptorService.HOG_DESCRIPTOR_LENGTH + ")";
+    if (currentType == null || expectedType.equalsIgnoreCase(currentType)) {
+      return;
+    }
+
+    jdbcTemplate.update("UPDATE " + qualifiedTable("descriptors") + " SET hog_hist = NULL");
+    jdbcTemplate.execute(
+        "ALTER TABLE "
+            + qualifiedTable("descriptors")
+            + " ALTER COLUMN hog_hist TYPE "
+            + expectedType
+            + " USING NULL::"
+            + expectedType);
+  }
+
   /**
    * Inserts an image and its descriptors into the database, then caches it in memory.
    *
@@ -193,6 +228,39 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     images.put(id, img);
 
     return id;
+  }
+
+  /**
+   * Stores the spatial HOG descriptor for an image that was already inserted via {@link #create}.
+   * This keeps the HOG column update separate so the generic DAO interface does not need to change.
+   *
+   * @param id identifier of the target image row
+   * @param hog 3780-dimensional spatial HOG descriptor
+   */
+  public void storeHogDescriptor(long id, float[] hog) {
+    if (usesPostgreSql()) {
+      jdbcTemplate.update(
+          "UPDATE " + qualifiedTable("descriptors") + " SET hog_hist = ?::vector WHERE img_id = ?",
+          formatVector(hog),
+          id);
+    } else {
+      jdbcTemplate.update(
+          "UPDATE " + qualifiedTable("descriptors") + " SET hog_hist = ? WHERE img_id = ?",
+          formatVector(hog),
+          id);
+    }
+  }
+
+  /** Returns whether the image already has a stored HOG descriptor. */
+  public boolean hasHogDescriptor(long id) {
+    Boolean hasDescriptor =
+        jdbcTemplate.queryForObject(
+            "SELECT hog_hist IS NOT NULL FROM "
+                + qualifiedTable("descriptors")
+                + " WHERE img_id = ?",
+            Boolean.class,
+            id);
+    return Boolean.TRUE.equals(hasDescriptor);
   }
 
   /**
@@ -313,6 +381,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
           case "rgb" -> "rgb_hist";
           case "hsv" -> "hsv_hist";
           case "gradient" -> "gradient_hist";
+          case "hog" -> "hog_hist";
           default -> throw new IllegalArgumentException("Unknown descriptor: " + descriptorType);
         };
 
@@ -478,7 +547,18 @@ public class ImageDao implements Dao<Image>, InitializingBean {
               + "(id) ON DELETE CASCADE, "
               + "rgb_hist vector(512), "
               + "hsv_hist vector(96), "
-              + "gradient_hist vector(256));");
+              + "gradient_hist vector(256), "
+              + "hog_hist vector("
+              + DescriptorService.HOG_DESCRIPTOR_LENGTH
+              + "));");
+      // Migration: add the column when upgrading an existing database.
+      jdbcTemplate.execute(
+          "ALTER TABLE "
+              + qualifiedTable("descriptors")
+              + " ADD COLUMN IF NOT EXISTS hog_hist vector("
+              + DescriptorService.HOG_DESCRIPTOR_LENGTH
+              + ")");
+      ensurePostgreSqlHogColumnDimension();
     } else {
       jdbcTemplate.execute(
           "CREATE TABLE IF NOT EXISTS "
@@ -489,7 +569,17 @@ public class ImageDao implements Dao<Image>, InitializingBean {
               + "(id) ON DELETE CASCADE, "
               + "rgb_hist CLOB, "
               + "hsv_hist CLOB, "
-              + "gradient_hist CLOB);");
+              + "gradient_hist CLOB, "
+              + "hog_hist CLOB);");
+      // Migration: add the column when upgrading an existing database.
+      try {
+        jdbcTemplate.execute(
+            "ALTER TABLE "
+                + qualifiedTable("descriptors")
+                + " ADD COLUMN IF NOT EXISTS hog_hist CLOB");
+      } catch (Exception ignored) {
+        // Column already present — nothing to do.
+      }
     }
 
     // Create the table storing keyword associations.
@@ -596,6 +686,11 @@ public class ImageDao implements Dao<Image>, InitializingBean {
    */
   private String qualifiedTable(String tableName) {
     return usesDefaultSchema() ? tableName : databaseSchema + "." + tableName;
+  }
+
+  /** Returns the effective schema name used by PostgreSQL metadata queries. */
+  private String schemaName() {
+    return usesDefaultSchema() ? "public" : databaseSchema;
   }
 
   /**

@@ -76,12 +76,15 @@ public class ImageService {
       float[] hist1D = descriptorService.computeGradientHistogram(gray);
       float[] hist2D = descriptorService.computeHSVHistogram(planarHsv);
       float[] hist3D = descriptorService.computeRGBHistogram(planarRgb);
+      float[] hogDesc = descriptorService.computeSpatialHistogram(gray);
 
       // Create the image object and let the database assign its identifier.
       Image img = new Image(name, data, width, height, type);
 
       long id = imageDao.create(img, hist1D, hist2D, hist3D);
       img.setId(id);
+      // Store the spatial HOG descriptor separately so the Dao interface stays unchanged.
+      imageDao.storeHogDescriptor(id, hogDesc);
 
       // Store the uploaded file on disk using its original file name.
       String outPath = imagesDirPath + "/" + img.getName();
@@ -93,6 +96,28 @@ public class ImageService {
       }
     } catch (IOException e) {
       throw new RuntimeException(e);
+    }
+  }
+
+  /** Recomputes missing HOG descriptors for images that were indexed before the HOG migration. */
+  public void refreshMissingHogDescriptors() {
+    for (Image image : imageDao.retrieveAll()) {
+      if (imageDao.hasHogDescriptor(image.getId())) {
+        continue;
+      }
+
+      try {
+        BufferedImage buffered = ImageIO.read(new ByteArrayInputStream(image.getData()));
+        if (buffered == null) {
+          continue;
+        }
+
+        GrayU8 gray = new GrayU8(buffered.getWidth(), buffered.getHeight());
+        ConvertBufferedImage.convertFrom(buffered, gray, true);
+        imageDao.storeHogDescriptor(image.getId(), descriptorService.computeSpatialHistogram(gray));
+      } catch (IOException e) {
+        throw new RuntimeException("Unable to recompute HOG for image " + image.getId(), e);
+      }
     }
   }
 

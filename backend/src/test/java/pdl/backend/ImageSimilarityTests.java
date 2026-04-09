@@ -95,8 +95,14 @@ public class ImageSimilarityTests {
     gradHist[0] = val1;
     gradHist[1] = val2;
 
+    float[] hogHist = new float[DescriptorService.HOG_DESCRIPTOR_LENGTH];
+    hogHist[0] = val1;
+    hogHist[1] = val2;
+
     Image img = new Image(name, new byte[] {0}, 1, 1, "image/jpeg");
-    return imageDao.create(img, gradHist, hsvHist, rgbHist);
+    long id = imageDao.create(img, gradHist, hsvHist, rgbHist);
+    imageDao.storeHogDescriptor(id, hogHist);
+    return id;
   }
 
   /**
@@ -185,5 +191,19 @@ public class ImageSimilarityTests {
     assertThat(imageService.searchSimilarImages(idA, "rgb", 10)).hasSize(1);
     assertThat(imageService.searchSimilarImages(idA, "hsv", 10)).hasSize(1);
     assertThat(imageService.searchSimilarImages(idA, "gradient", 10)).hasSize(1);
+    assertThat(imageService.searchSimilarImages(idA, "hog", 10)).hasSize(1);
+  }
+
+  @Test
+  void testHogSimilarityOrder() {
+    long idA = createTestImage("ImageA", 1.0f, 0.0f);
+    long idB = createTestImage("ImageB", 0.9f, 0.1f);
+    long idC = createTestImage("ImageC", 0.0f, 1.0f);
+
+    List<Map<String, Object>> similar = imageService.searchSimilarImages(idA, "hog", 10);
+
+    assertThat(similar).hasSize(2);
+    assertThat(similar.get(0).get("id")).isEqualTo(idB);
+    assertThat(similar.get(1).get("id")).isEqualTo(idC);
   }
 }

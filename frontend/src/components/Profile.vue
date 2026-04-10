@@ -136,10 +136,7 @@ onMounted(() => {
         <p v-else class="empty-hint">No comments published yet.</p>
       </template>
 
-      <!-- Status box -->
-      <div class="status-box">
-        Protected features such as upload use your active HTTP session.
-      </div>
+      
 
       <!-- Actions -->
       <div class="actions-section">

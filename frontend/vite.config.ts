@@ -18,6 +18,10 @@ export default defineConfig({
       '^/session': 'http://localhost:8080',
       '^/keywords': {    
     target: 'http://localhost:8080'
+      },
+      '/profile': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
       }
     }
   }

@@ -1,6 +1,7 @@
 package pdl.backend;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -10,7 +11,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Exposes the HTTP endpoints used to register users and manage authenticated sessions.
+ * Exposes the HTTP endpoints used to register users, manage authenticated sessions, and retrieve
+ * the current user's profile dashboard.
  *
  * <p>The controller keeps transport concerns local and delegates validation, persistence, and
  * session state to the dedicated services.
@@ -20,16 +22,30 @@ public class UserController {
 
   private final UserService userService;
   private final SessionService sessionService;
+  private final UserDao userDao;
+  private final ImageDao imageDao;
+  private final CommentDao commentDao;
 
   /**
-   * Creates the controller with its service dependency.
+   * Creates the controller with its service and DAO dependencies.
    *
    * @param userService service responsible for registration business logic
    * @param sessionService service responsible for session lifecycle management
+   * @param userDao DAO used to read user data including the join date
+   * @param imageDao DAO used to read banana (like) statistics for the profile
+   * @param commentDao DAO used to read the user's published comments
    */
-  public UserController(UserService userService, SessionService sessionService) {
+  public UserController(
+      UserService userService,
+      SessionService sessionService,
+      UserDao userDao,
+      ImageDao imageDao,
+      CommentDao commentDao) {
     this.userService = userService;
     this.sessionService = sessionService;
+    this.userDao = userDao;
+    this.imageDao = imageDao;
+    this.commentDao = commentDao;
   }
 
   /**
@@ -57,6 +73,26 @@ public class UserController {
    * @param email authenticated email address
    */
   public record SessionUserResponse(long id, String username, String email) {}
+
+  /**
+   * Full profile dashboard payload returned by the {@code GET /profile} endpoint.
+   *
+   * @param id user identifier
+   * @param username display name
+   * @param email email address
+   * @param joinDate registration date formatted as {@code YYYY-MM-DD}, or {@code null} when unknown
+   * @param bananaCount total number of bananas (likes) given by this user
+   * @param likedImageIds identifiers of all images liked by this user, most recent first
+   * @param comments all comments published by this user, most recent first
+   */
+  public record ProfileResponse(
+      long id,
+      String username,
+      String email,
+      String joinDate,
+      int bananaCount,
+      List<Long> likedImageIds,
+      List<Comment> comments) {}
 
   /**
    * Registers a new user account.
@@ -146,6 +182,49 @@ public class UserController {
     return sessionService
         .getAuthenticatedUser(request)
         .map(user -> ResponseEntity.ok(toSessionUser(user)))
+        .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
+  }
+
+  /**
+   * Returns the profile dashboard of the currently authenticated user.
+   *
+   * <p>The dashboard aggregates username, email, join date, total bananas given, liked image ids,
+   * and the list of comments published by the user.
+   *
+   * <p>Expected status codes:
+   *
+   * <ul>
+   *   <li>200 OK — profile payload returned
+   *   <li>401 Unauthorized — no active session
+   * </ul>
+   *
+   * @param request current servlet request used to resolve the authenticated user
+   * @return HTTP response containing the profile payload or 401 when not authenticated
+   */
+  @GetMapping(value = "/profile", produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<?> getProfile(HttpServletRequest request) {
+    // Deny access when no session is active.
+    return sessionService
+        .getAuthenticatedUser(request)
+        .map(
+            user -> {
+              String joinDate = userDao.getJoinDate(user.id()).orElse(null);
+              int bananaCount = imageDao.getLikeCountByUser(user.id());
+              List<Long> likedImageIds = imageDao.getLikedImageIdsByUser(user.id());
+              List<Comment> comments = commentDao.findByUserId(user.id());
+
+              ProfileResponse profile =
+                  new ProfileResponse(
+                      user.id(),
+                      user.username(),
+                      user.email(),
+                      joinDate,
+                      bananaCount,
+                      likedImageIds,
+                      comments);
+
+              return ResponseEntity.ok(profile);
+            })
         .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
   }
 

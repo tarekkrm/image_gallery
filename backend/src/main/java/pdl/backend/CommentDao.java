@@ -64,6 +64,31 @@ public class CommentDao {
         imageId);
   }
 
+  /**
+   * Retrieves all comments published by a specific user. Results are ordered by creation date
+   * (newest first).
+   *
+   * @param userId The ID of the author whose comments are requested
+   * @return A list of Comment objects authored by this user
+   */
+  public List<Comment> findByUserId(Long userId) {
+    final String sql =
+        "SELECT * FROM "
+            + qualifiedTable("comments")
+            + " WHERE user_id = ? ORDER BY created_at DESC";
+
+    return jdbcTemplate.query(
+        sql,
+        (rs, rowNum) ->
+            new Comment(
+                rs.getLong("id"),
+                rs.getLong("user_id"),
+                rs.getLong("image_id"),
+                rs.getString("content"),
+                rs.getTimestamp("created_at").toLocalDateTime()),
+        userId);
+  }
+
   // --- Helper Methods for Schema Management ---
   // These must match the logic used in ImageDao.java to ensure cross-table consistency.
 

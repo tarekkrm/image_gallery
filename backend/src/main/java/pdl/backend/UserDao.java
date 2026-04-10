@@ -63,6 +63,16 @@ public class UserDao implements InitializingBean {
             + "email    VARCHAR(255) NOT NULL UNIQUE, "
             + "password VARCHAR(255) NOT NULL"
             + ")");
+
+    // Migrate existing deployments that were created before this column was introduced.
+    try {
+      jdbcTemplate.execute(
+          "ALTER TABLE "
+              + qualifiedTable("users")
+              + " ADD COLUMN created_at TIMESTAMP DEFAULT NOW()");
+    } catch (Exception ignored) {
+      // Column already exists — safe to skip.
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -146,6 +156,25 @@ public class UserDao implements InitializingBean {
         "SELECT id, username, email, password FROM " + qualifiedTable("users") + " WHERE email = ?";
     try {
       return Optional.ofNullable(jdbcTemplate.queryForObject(SQL, USER_ROW_MAPPER, email));
+    } catch (EmptyResultDataAccessException e) {
+      return Optional.empty();
+    }
+  }
+
+  /**
+   * Returns the registration date of the given user formatted as {@code YYYY-MM-DD}.
+   *
+   * @param userId identifier of the user
+   * @return formatted join date, or empty when the user does not exist or has no timestamp
+   */
+  public Optional<String> getJoinDate(long userId) {
+    final String SQL =
+        "SELECT TO_CHAR(created_at, 'YYYY-MM-DD') FROM "
+            + qualifiedTable("users")
+            + " WHERE id = ?";
+    try {
+      String date = jdbcTemplate.queryForObject(SQL, String.class, userId);
+      return Optional.ofNullable(date);
     } catch (EmptyResultDataAccessException e) {
       return Optional.empty();
     }

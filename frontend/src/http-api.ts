@@ -280,7 +280,7 @@ export async function deleteKeyword(
 }
 
 // ---------------------------------------------------------------------------
-// Likes
+// Likes / Bananas
 // ---------------------------------------------------------------------------
 
 /**
@@ -323,5 +323,48 @@ export async function unlikeImage(imageId: number): Promise<void> {
  */
 export async function getLikeStatus(imageId: number): Promise<LikeStatus> {
   const response = await axios.get(`/images/${imageId}/likes`);
+  return response.data;
+}
+
+// ---------------------------------------------------------------------------
+// Profile
+// ---------------------------------------------------------------------------
+
+/**
+ * A single comment as returned by the backend.
+ */
+export interface UserComment {
+  id: number;
+  userId: number;
+  imageId: number;
+  content: string;
+  createdAt: string;
+}
+
+/**
+ * Profile dashboard payload returned by the {@code GET /profile} endpoint.
+ */
+export interface UserProfile {
+  id: number;
+  username: string;
+  email: string;
+  /** Registration date formatted as {@code YYYY-MM-DD}, or {@code null} when unavailable. */
+  joinDate: string | null;
+  /** Total number of bananas (likes) given by this user. */
+  bananaCount: number;
+  /** Identifiers of every image liked by this user, most recent first. */
+  likedImageIds: number[];
+  /** All comments published by this user, most recent first. */
+  comments: UserComment[];
+}
+
+/**
+ * Returns the profile dashboard of the currently authenticated user.
+ *
+ * @returns profile payload including join date, banana count, liked image ids, and comments
+ * @throws when no active session exists (401)
+ */
+export async function getMyProfile(): Promise<UserProfile> {
+  const response = await axios.get("/profile");
   return response.data;
 }

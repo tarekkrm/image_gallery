@@ -103,7 +103,7 @@ onMounted(() => {
       </div>
 
       <!-- Liked images grid — only shown when the user has liked at least one image -->
-      <template v-if="profile && profile.likedImageIds.length > 0">
+      <template v-if="profile && profile.likedImageIds?.length > 0">
         <h3 class="section-title">Liked Images</h3>
         <div class="liked-grid">
           <div
@@ -122,7 +122,7 @@ onMounted(() => {
       <h3 class="section-title">Published Comments</h3>
       <div v-if="isLoadingProfile" class="loading-placeholder">Loading…</div>
       <template v-else-if="profile">
-        <ul v-if="profile.comments.length > 0" class="comments-list">
+        <ul v-if="profile.comments?.length > 0" class="comments-list">
           <li
             v-for="comment in profile.comments"
             :key="comment.id"
@@ -130,7 +130,7 @@ onMounted(() => {
           >
             <span class="comment-image-ref">Image #{{ comment.imageId }}</span>
             <p class="comment-content">{{ comment.content }}</p>
-            <span class="comment-date">{{ comment.createdAt.slice(0, 10) }}</span>
+            <span class="comment-date">{{ comment.createdAt?.slice(0, 10) }}</span>
           </li>
         </ul>
         <p v-else class="empty-hint">No comments published yet.</p>

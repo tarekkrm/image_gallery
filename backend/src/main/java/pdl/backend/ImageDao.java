@@ -639,23 +639,14 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             + "type VARCHAR(255),"
             + "width INT,"
             + "height INT)");
-
     jdbcTemplate.execute(
         "CREATE TABLE IF NOT EXISTS "
-            + qualifiedTable("comments")
+            + qualifiedTable("users")
             + " ("
             + "id BIGSERIAL PRIMARY KEY, "
-            + "user_id BIGINT NOT NULL, "
-            + "image_id BIGINT NOT NULL, "
-            + "content TEXT NOT NULL, "
-            + "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, "
-            + "FOREIGN KEY (user_id) REFERENCES "
-            + qualifiedTable("users")
-            + "(id) ON DELETE CASCADE, "
-            + "FOREIGN KEY (image_id) REFERENCES "
-            + qualifiedTable("images")
-            + "(id) ON DELETE CASCADE"
-            + ")");
+            + "username VARCHAR(255) UNIQUE, "
+            + "password VARCHAR(255), "
+            + "role VARCHAR(50))");
 
     if (usesPostgreSql()) {
       jdbcTemplate.execute("CREATE EXTENSION IF NOT EXISTS vector;");
@@ -726,6 +717,23 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             + qualifiedTable("images")
             + "(id) ON DELETE CASCADE, "
             + "PRIMARY KEY (user_id, image_id))");
+
+    jdbcTemplate.execute(
+        "CREATE TABLE IF NOT EXISTS "
+            + qualifiedTable("comments")
+            + " ("
+            + "id BIGSERIAL PRIMARY KEY, "
+            + "user_id BIGINT NOT NULL, "
+            + "image_id BIGINT NOT NULL, "
+            + "content TEXT NOT NULL, "
+            + "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, "
+            + "FOREIGN KEY (user_id) REFERENCES "
+            + qualifiedTable("users")
+            + "(id) ON DELETE CASCADE, "
+            + "FOREIGN KEY (image_id) REFERENCES "
+            + qualifiedTable("images")
+            + "(id) ON DELETE CASCADE"
+            + ")");
 
     // Reset the sequence when the table is empty to keep ids starting from 1.
     Integer rowCount =
@@ -807,7 +815,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
 
   /** Creates the configured schema when tests point to a dedicated PostgreSQL namespace. */
   private void ensureSchemaExists() {
-    if (usesPostgreSql() && !usesDefaultSchema()) {
+    if (usesPostgreSql() && databaseSchema != null && !databaseSchema.isBlank()) {
       jdbcTemplate.execute("CREATE SCHEMA IF NOT EXISTS " + databaseSchema);
     }
   }

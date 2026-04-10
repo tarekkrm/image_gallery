@@ -643,10 +643,11 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         "CREATE TABLE IF NOT EXISTS "
             + qualifiedTable("users")
             + " ("
-            + "id BIGSERIAL PRIMARY KEY, "
-            + "username VARCHAR(255) UNIQUE, "
-            + "password VARCHAR(255), "
-            + "role VARCHAR(50))");
+            + "id       BIGSERIAL    PRIMARY KEY, "
+            + "username VARCHAR(255) NOT NULL UNIQUE, "
+            + "email    VARCHAR(255) NOT NULL UNIQUE, "
+            + "password VARCHAR(255) NOT NULL" // C'est ici que UserDao stockera le hash
+            + ")");
 
     if (usesPostgreSql()) {
       jdbcTemplate.execute("CREATE EXTENSION IF NOT EXISTS vector;");

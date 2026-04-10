@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref, onMounted, watch, computed } from "vue";
 /**
- * 1. FIX: IMPORT ALIAS
- * We rename 'Image' to 'GalleryImage' to avoid a crash with the 
- * browser's built-in 'Image' object used in canvas processing.
+ * 1. FIX: TYPE ALIASING
+ * We rename 'Image' to 'GalleryImage' to prevent conflicts 
+ * with the browser's native 'Image' constructor.
  */
 import {
   getAllImages,
@@ -18,38 +18,43 @@ import {
 } from "../http-api";
 import { currentUser } from "../auth";
 
-// 2. Logic & Sub-components Imports
+// 2. LOGIC & COMPONENT IMPORTS
 import { useImageProcessing } from "./useImageProcessing";
 import ImageCanvasView from "./ImageCanvasView.vue";
 import ImageDetailsSidebar from "./ImageDetailsSidebar.vue";
 import ImageAdjustPanel from "./ImageAdjustPanel.vue";
 import ImageCarousel from "./ImageCarousel.vue";
 
-// Destructure tools from the processing composable
+// Destructure reactive state and methods from our custom logic
 const { 
-  brightness, contrast, activeFilterId, activeFilterCss, 
-  FILTERS, resetAdjustments, downloadProcessedImage 
+  brightness, 
+  contrast, 
+  activeFilterId, 
+  activeFilterCss, 
+  FILTERS, 
+  resetAdjustments, 
+  downloadProcessedImage 
 } = useImageProcessing();
 
-// --- STATE MANAGEMENT ---
+// --- STATE ---
 const images = ref<GalleryImage[]>([]);
 const allImages = ref<GalleryImage[]>([]);
 const selectedImage = ref<GalleryImage | null>(null);
 const metaData = ref<ImageMetadata | null>(null);
 const isLoading = ref(true);
 
-// Banana (Like) State
+// Banana (Like) logic state
 const bananaCount = ref(0);
 const userHasBananaed = ref(false);
 const bananaError = ref("");
 
-// Auth Computed
+// Auth check: Controls if user can edit/like/delete
 const canManage = computed(() => currentUser.value !== null);
 
-// --- CORE METHODS ---
+// --- METHODS ---
 
 /**
- * Loads all images for the gallery grid
+ * Loads all images for the initial grid view
  */
 const loadImages = async () => {
   isLoading.value = true;
@@ -65,11 +70,11 @@ const loadImages = async () => {
 };
 
 /**
- * Loads specific data (Metadata + Likes) when an image is opened
+ * Loads specific data (Metadata and Like status) when an image is selected
  */
 const loadFullDetails = async (id: number) => {
   try {
-    // Parallel fetch for speed
+    // Parallel fetching for better performance
     const [meta, status] = await Promise.all([
       getMetaData(id),
       getLikeStatus(id)
@@ -83,13 +88,13 @@ const loadFullDetails = async (id: number) => {
 };
 
 /**
- * Handles the Like/Unlike logic
+ * Handles the Like/Unlike functionality
  */
 const handleToggleLike = async () => {
   if (!selectedImage.value || !canManage.value) return;
   
   const wasLiked = userHasBananaed.value;
-  // Optimistic Update (UI updates before server responds)
+  // Optimistic UI update
   userHasBananaed.value = !wasLiked;
   bananaCount.value += wasLiked ? -1 : 1;
 
@@ -97,15 +102,15 @@ const handleToggleLike = async () => {
     if (wasLiked) await unlikeImage(selectedImage.value.id);
     else await likeImage(selectedImage.value.id);
   } catch (e) {
-    // Revert on failure
+    // Revert state if server call fails
     userHasBananaed.value = wasLiked;
     bananaCount.value += wasLiked ? 1 : -1;
-    bananaError.value = "Auth failed or server error.";
+    bananaError.value = "Failed to update like. Check your connection.";
   }
 };
 
 /**
- * Deletes a keyword and refreshes metadata
+ * Deletes a keyword and refreshes the metadata display
  */
 const handleDeleteKeyword = async (kw: string) => {
   if (!selectedImage.value) return;
@@ -113,12 +118,12 @@ const handleDeleteKeyword = async (kw: string) => {
     await deleteKeyword(selectedImage.value.id, kw);
     await loadFullDetails(selectedImage.value.id); 
   } catch (err) {
-    console.error("Delete keyword failed:", err);
+    console.error("Keyword deletion failed:", err);
   }
 };
 
 /**
- * Downloads the RAW original file (No filters)
+ * Downloads the original raw file (bypassing CSS filters)
  */
 const downloadRaw = async () => {
   if (!selectedImage.value) return;
@@ -138,7 +143,7 @@ const downloadRaw = async () => {
 
 // --- WATCHERS ---
 
-// When a new image is selected, reset editor and fetch all details
+// When a user selects an image, clear filters and fetch info
 watch(() => selectedImage.value?.id, (newId) => {
   if (newId) {
     resetAdjustments();
@@ -153,22 +158,25 @@ onMounted(() => {
 
 <template>
   <div class="gallery-container">
+    
     <div v-if="!selectedImage">
       <h2 class="title">Media Library</h2>
-      <div v-if="isLoading" class="loading">Fetching images...</div>
+      <div v-if="isLoading" class="loading">Fetching data...</div>
+      
       <ImageCarousel 
         v-else
         :images="images" 
+        :can-manage="canManage"
         @select="selectedImage = $event" 
       />
     </div>
 
     <div v-else class="detail-view">
-      <div class="header">
-        <button @click="selectedImage = null" class="back-btn">← Back to Gallery</button>
+      <div class="navigation-bar">
+        <button @click="selectedImage = null" class="back-btn">← Return to Gallery</button>
       </div>
 
-      <div class="main-content-layout">
+      <div class="main-editor-layout">
         <ImageCanvasView 
           :image-path="getImagePath(selectedImage.id)" 
           :filter-css="activeFilterCss" 
@@ -201,6 +209,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
+/* Page Layout Styling */
 .gallery-container {
   max-width: 1400px;
   margin: 0 auto;
@@ -213,34 +222,37 @@ onMounted(() => {
   gap: 20px;
 }
 
-.main-content-layout {
+.main-editor-layout {
   display: flex;
   gap: 30px;
   align-items: flex-start;
 }
 
 .back-btn {
-  padding: 10px 20px;
+  padding: 12px 24px;
   border: none;
-  border-radius: 8px;
+  border-radius: 10px;
   background: #f1f5f9;
-  font-weight: bold;
+  font-weight: 700;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: all 0.2s;
 }
 
 .back-btn:hover {
   background: #e2e8f0;
+  transform: translateX(-5px);
 }
 
 .loading {
   text-align: center;
   padding: 100px;
-  color: #64748b;
+  color: #94a3b8;
+  font-size: 1.2rem;
 }
 
+/* Vertical stack on small screens */
 @media (max-width: 1024px) {
-  .main-content-layout {
+  .main-editor-layout {
     flex-direction: column;
   }
 }

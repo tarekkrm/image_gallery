@@ -8,11 +8,11 @@ export interface ImageFilter {
 }
 
 export function useImageProcessing() {
-  const brightness = ref(0);
-  const contrast = ref(0);
+  const brightness = ref(0); // Range: -100 to 100
+  const contrast = ref(0);   // Range: -100 to 100
   const activeFilterId = ref('original');
 
-  // Restored all your original filters
+  // List of all preset filters available in the UI
   const FILTERS: ImageFilter[] = [
     { id: "original", label: "Original", css: "none" },
     { id: "grayscale", label: "Grayscale", css: "grayscale(100%)" },
@@ -24,11 +24,16 @@ export function useImageProcessing() {
     { id: "dramatic", label: "Dramatic", css: "grayscale(30%) contrast(140%) brightness(90%)" },
   ];
 
+  /**
+   * Merges the preset CSS with manual brightness and contrast sliders.
+   * CSS brightness(1) is normal. We map -100/100 to 0/2.
+   */
   const activeFilterCss = computed(() => {
     const preset = FILTERS.find((f) => f.id === activeFilterId.value)?.css || "none";
     const bVal = 1 + brightness.value / 100;
     const cVal = 1 + contrast.value / 100;
     const adjustments = `brightness(${bVal}) contrast(${cVal})`;
+    
     return preset === "none" ? adjustments : `${preset} ${adjustments}`;
   });
 
@@ -39,26 +44,28 @@ export function useImageProcessing() {
   };
 
   /**
-   * Bakes filters into the image for downloading
+   * Applies the current filters to a Canvas to allow downloading the result.
    */
   const downloadProcessedImage = async (imageId: number, name: string) => {
     const img = new Image();
-    img.crossOrigin = "anonymous";
+    img.crossOrigin = "anonymous"; // Needed for Canvas security
     img.src = getImagePath(imageId);
+    
     await new Promise((resolve) => (img.onload = resolve));
 
     const canvas = document.createElement("canvas");
     canvas.width = img.naturalWidth;
     canvas.height = img.naturalHeight;
     const ctx = canvas.getContext("2d")!;
-    ctx.filter = activeFilterCss.value;
+    
+    ctx.filter = activeFilterCss.value; // Bake CSS filters into Canvas context
     ctx.drawImage(img, 0, 0);
 
     canvas.toBlob((blob) => {
       if (!blob) return;
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
-      link.download = `FILTERED_${name}.jpg`;
+      link.download = `EDITED_${name}.jpg`;
       link.click();
     }, "image/jpeg", 0.95);
   };

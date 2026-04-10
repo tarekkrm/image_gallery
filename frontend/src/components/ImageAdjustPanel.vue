@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { ImageFilter } from './useImageProcessing.ts';
+import type { ImageFilter } from './useImageProcessing';
 
-const props = defineProps<{
+defineProps<{
   brightness: number;
   contrast: number;
   activeFilterId: string;
@@ -12,40 +12,39 @@ const emit = defineEmits(['update:brightness', 'update:contrast', 'update:active
 </script>
 
 <template>
-  <section class="adjustment-panel">
-    <div class="manual-controls">
-      <div class="control-group">
-        <label>Brightness: <strong>{{ brightness }}%</strong></label>
-        <input type="range" min="-100" max="100" 
-               :value="brightness" @input="emit('update:brightness', +($event.target as HTMLInputElement).value)" />
+  <section class="adjust-panel">
+    <div class="manual-sliders">
+      <div class="field">
+        <label>Brightness: {{ brightness }}%</label>
+        <input type="range" min="-100" max="100" :value="brightness" 
+               @input="emit('update:brightness', Number(($event.target as HTMLInputElement).value))" />
       </div>
-      <div class="control-group">
-        <label>Contrast: <strong>{{ contrast }}%</strong></label>
-        <input type="range" min="-100" max="100" 
-               :value="contrast" @input="emit('update:contrast', +($event.target as HTMLInputElement).value)" />
+      <div class="field">
+        <label>Contrast: {{ contrast }}%</label>
+        <input type="range" min="-100" max="100" :value="contrast" 
+               @input="emit('update:contrast', Number(($event.target as HTMLInputElement).value))" />
       </div>
-      <button class="btn-reset" @click="emit('reset')">Reset all</button>
+      <button class="reset-btn" @click="emit('reset')">Reset All</button>
     </div>
 
-    <div class="filter-grid">
+    <div class="preset-grid">
       <button v-for="f in filters" :key="f.id" 
-              class="filter-card" :class="{ active: activeFilterId === f.id }"
+              :class="{ active: activeFilterId === f.id }"
               @click="emit('update:activeFilterId', f.id)">
-        <span class="preview" :style="{ filter: f.css }">🖼</span>
-        <span class="label">{{ f.label }}</span>
+        {{ f.label }}
       </button>
     </div>
 
-    <button class="btn-download" @click="emit('download')">💾 Download Processed Image</button>
+    <button class="download-btn" @click="emit('download')">💾 Download with Filters</button>
   </section>
 </template>
 
 <style scoped>
-.adjustment-panel { background: #f8fafc; padding: 20px; border-radius: 16px; border: 1px solid #e2e8f0; margin-top: 20px; }
-.manual-controls { display: grid; grid-template-columns: 1fr 1fr auto; gap: 20px; align-items: end; margin-bottom: 20px; }
-.control-group { display: flex; flex-direction: column; gap: 8px; }
-.filter-grid { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 10px; }
-.filter-card { padding: 10px; border: 2px solid #e2e8f0; border-radius: 12px; cursor: pointer; min-width: 80px; display: flex; flex-direction: column; align-items: center; }
-.filter-card.active { border-color: #6366f1; background: #e0e7ff; }
-.btn-download { width: 100%; padding: 12px; background: #6366f1; color: white; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; margin-top: 15px; }
+.adjust-panel { background: #f8fafc; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; margin-top: 20px; }
+.manual-sliders { display: flex; gap: 20px; margin-bottom: 20px; align-items: flex-end; }
+.field { flex: 1; display: flex; flex-direction: column; gap: 5px; }
+.preset-grid { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; }
+.preset-grid button { padding: 8px 16px; border-radius: 8px; border: 1px solid #cbd5e0; cursor: pointer; white-space: nowrap; }
+.active { background: #6366f1; color: white; border-color: #4f46e5 !important; }
+.download-btn { width: 100%; padding: 12px; background: #6366f1; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
 </style>

@@ -19,10 +19,16 @@ const props = defineProps<{
   bananaError: string;
 }>();
 
-const emit = defineEmits(['toggle-banana', 'delete-keyword', 'add-keyword', 'download-original', 'refresh-meta']);
+const emit = defineEmits([
+  "toggle-banana",
+  "delete-keyword",
+  "add-keyword",
+  "download-original",
+  "refresh-meta",
+]);
 
 const newKeyword = ref("");
-const bananaRef  = ref<HTMLElement | null>(null);
+const bananaRef = ref<HTMLElement | null>(null);
 const { spawnMonkeys } = useMonkeyParty();
 const comments = ref<ImageComment[]>([]);
 const likeUsers = ref<ImageLikeUser[]>([]);
@@ -61,7 +67,7 @@ const loadLikeUsers = async (imageId: number) => {
 
 const submitTag = () => {
   if (newKeyword.value.trim()) {
-    emit('add-keyword', newKeyword.value.trim());
+    emit("add-keyword", newKeyword.value.trim());
     newKeyword.value = "";
   }
 };
@@ -70,7 +76,7 @@ const submitTag = () => {
  * Handles the banana button — emits toggle and spawns monkey party.
  */
 const handleBanana = () => {
-  emit('toggle-banana');
+  emit("toggle-banana");
   if (bananaRef.value) spawnMonkeys(bananaRef.value, 6);
 };
 
@@ -123,14 +129,13 @@ watch(
 
 <template>
   <aside class="sidebar">
-
     <!-- Image header -->
     <div class="sidebar-head">
       <div class="head-id">
         <span class="id-label">ID</span>
-        <span class="id-value">{{ String(image?.id).padStart(3, '0') }}</span>
+        <span class="id-value">{{ String(image?.id).padStart(3, "0") }}</span>
       </div>
-      <h2>{{ image?.name || 'Untitled' }}</h2>
+      <h2>{{ image?.name || "Untitled" }}</h2>
     </div>
 
     <div class="rule"></div>
@@ -142,11 +147,13 @@ watch(
       <div class="meta-table">
         <div class="meta-row">
           <span>Resolution</span>
-          <span>{{ metaData.size && metaData.size !== '0x0' ? metaData.size : '—' }}</span>
+          <span>{{
+            metaData.size && metaData.size !== "0x0" ? metaData.size : "—"
+          }}</span>
         </div>
         <div class="meta-row">
           <span>Format</span>
-          <span>{{ metaData.type || 'N/A' }}</span>
+          <span>{{ metaData.type || "N/A" }}</span>
         </div>
       </div>
 
@@ -154,12 +161,22 @@ watch(
       <div class="tags-wrap">
         <span v-for="kw in metaData.keywords" :key="kw" class="tag">
           {{ kw }}
-          <button v-if="canManage" class="tag-del" @click="emit('delete-keyword', kw)">&#215;</button>
+          <button
+            v-if="canManage"
+            class="tag-del"
+            @click="emit('delete-keyword', kw)"
+          >
+            &#215;
+          </button>
         </span>
       </div>
 
       <div v-if="canManage" class="add-tag">
-        <input v-model="newKeyword" placeholder="Add keyword" @keyup.enter="submitTag" />
+        <input
+          v-model="newKeyword"
+          placeholder="Add keyword"
+          @keyup.enter="submitTag"
+        />
         <button @click="submitTag">Add</button>
       </div>
       <p v-else class="hint">Sign in to manage keywords.</p>
@@ -185,17 +202,27 @@ watch(
         @click="handleBanana"
       >
         <span class="banana-figure">
-          <MonkeyFigure pose="sit" :size="22" :color="userHasBananaed ? 'var(--amber)' : 'var(--ink-3)'" />
+          <MonkeyFigure
+            pose="sit"
+            :size="22"
+            :color="userHasBananaed ? 'var(--amber)' : 'var(--ink-3)'"
+          />
         </span>
         <span class="banana-count">{{ bananaCount }}</span>
-        <span class="banana-label">{{ userHasBananaed ? 'Liked' : 'Like' }}</span>
+        <span class="banana-label">{{
+          userHasBananaed ? "Liked" : "Like"
+        }}</span>
       </button>
       <p v-if="bananaError" class="err-text">{{ bananaError }}</p>
       <div v-if="likesOpen" class="social-block">
         <p v-if="likesError" class="err-text">{{ likesError }}</p>
         <p v-else-if="likesLoading" class="hint">Loading likes...</p>
         <ul v-else-if="likeUsers.length > 0" class="social-list">
-          <li v-for="likeUser in likeUsers" :key="likeUser.userId" class="social-row">
+          <li
+            v-for="likeUser in likeUsers"
+            :key="likeUser.userId"
+            class="social-row"
+          >
             <span class="social-user">{{ likeUser.username }}</span>
           </li>
         </ul>
@@ -214,13 +241,19 @@ watch(
         @click="toggleComments"
       >
         <span>Comments</span>
-        <span class="toggle-indicator">{{ commentsOpen ? "Hide" : "Show" }}</span>
+        <span class="toggle-indicator">{{
+          commentsOpen ? "Hide" : "Show"
+        }}</span>
       </button>
       <div v-if="commentsOpen" class="social-block">
         <p v-if="commentsError" class="err-text">{{ commentsError }}</p>
         <p v-else-if="commentsLoading" class="hint">Loading comments...</p>
         <div v-else-if="comments.length > 0" class="social-list comments-list">
-          <article v-for="comment in comments" :key="comment.id" class="social-row social-comment">
+          <article
+            v-for="comment in comments"
+            :key="comment.id"
+            class="social-row social-comment"
+          >
             <div class="social-meta">
               <span class="social-user">{{ comment.authorName }}</span>
               <time class="social-time" :datetime="comment.createdAt">
@@ -232,7 +265,11 @@ watch(
         </div>
         <p v-else class="hint">No comments yet.</p>
 
-        <CommentForm v-if="canManage" :imageId="image.id" @comment-added="handleCommentAdded" />
+        <CommentForm
+          v-if="canManage"
+          :imageId="image.id"
+          @comment-added="handleCommentAdded"
+        />
         <p v-else class="hint">Sign in to comment.</p>
       </div>
     </section>
@@ -240,7 +277,6 @@ watch(
     <button class="btn-download" @click="emit('download-original')">
       Download Original
     </button>
-
   </aside>
 </template>
 
@@ -261,39 +297,57 @@ watch(
 }
 
 /* Head */
-.sidebar-head { margin-bottom: 4px; }
+.sidebar-head {
+  margin-bottom: 4px;
+}
 
 .head-id {
-  display: flex; align-items: center; gap: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin-bottom: 8px;
 }
 
 .id-label {
-  font-size: 0.62rem; font-weight: 700;
-  letter-spacing: 0.1em; text-transform: uppercase;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   color: var(--ink-4);
 }
 
 .id-value {
   font-family: "Courier New", monospace;
-  font-size: 0.8rem; color: var(--amber);
+  font-size: 0.8rem;
+  color: var(--amber);
 }
 
 h2 {
-  font-size: 1rem; font-weight: 700;
-  letter-spacing: -0.02em; color: var(--ink);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
   line-height: 1.2;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   margin: 0;
 }
 
-.rule { height: 1px; background: var(--rule); margin: 14px 0; }
+.rule {
+  height: 1px;
+  background: var(--rule);
+  margin: 14px 0;
+}
 
 /* Sections */
 .section-label {
-  font-size: 0.64rem; font-weight: 700;
-  letter-spacing: 0.1em; text-transform: uppercase;
-  color: var(--ink-4); margin-bottom: 10px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+  margin-bottom: 10px;
 }
 
 .toggle-label {
@@ -307,7 +361,9 @@ h2 {
   font-family: inherit;
   text-align: left;
   cursor: pointer;
-  transition: color 0.15s ease, opacity 0.15s ease;
+  transition:
+    color 0.15s ease,
+    opacity 0.15s ease;
 }
 
 .toggle-label:hover {
@@ -383,101 +439,198 @@ h2 {
 }
 
 /* Metadata */
-.meta-table { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.meta-table {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
 
 .meta-row {
-  display: flex; justify-content: space-between;
+  display: flex;
+  justify-content: space-between;
   font-size: 0.8rem;
 }
 
-.meta-row span:first-child { color: var(--ink-3); }
-.meta-row span:last-child  { font-family: "Courier New", monospace; font-size: 0.76rem; color: var(--ink); }
+.meta-row span:first-child {
+  color: var(--ink-3);
+}
+.meta-row span:last-child {
+  font-family: "Courier New", monospace;
+  font-size: 0.76rem;
+  color: var(--ink);
+}
 
 /* Tags */
-.tags-wrap { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+.tags-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 10px;
+}
 
 .tag {
-  display: inline-flex; align-items: center; gap: 4px;
-  background: var(--paper-2); border: 1px solid var(--rule);
-  padding: 2px 8px; border-radius: var(--r-pill);
-  font-size: 0.74rem; font-weight: 500; color: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--ink-2);
 }
 
 .tag-del {
-  background: none; border: none; color: var(--ink-4);
-  cursor: pointer; font-size: 0.7rem; padding: 0; line-height: 1;
-  transition: color 0.15s; font-family: inherit;
+  background: none;
+  border: none;
+  color: var(--ink-4);
+  cursor: pointer;
+  font-size: 0.7rem;
+  padding: 0;
+  line-height: 1;
+  transition: color 0.15s;
+  font-family: inherit;
 }
-.tag-del:hover { color: var(--danger); }
+.tag-del:hover {
+  color: var(--danger);
+}
 
-.add-tag { display: flex; gap: 5px; }
+.add-tag {
+  display: flex;
+  gap: 5px;
+}
 
 .add-tag input {
-  flex: 1; padding: 7px 10px;
-  background: var(--paper); border: 1px solid var(--rule-2);
-  border-radius: var(--r-sm); color: var(--ink);
-  font-size: 0.8rem; font-family: inherit; outline: none;
+  flex: 1;
+  padding: 7px 10px;
+  background: var(--paper);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-sm);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-family: inherit;
+  outline: none;
   transition: border-color 0.18s;
 }
-.add-tag input::placeholder { color: var(--ink-4); }
-.add-tag input:focus { border-color: var(--ink); }
+.add-tag input::placeholder {
+  color: var(--ink-4);
+}
+.add-tag input:focus {
+  border-color: var(--ink);
+}
 
 .add-tag button {
   padding: 7px 11px;
-  background: var(--ink); color: var(--paper);
-  border: none; border-radius: var(--r-sm);
-  font-size: 0.76rem; font-weight: 700; font-family: inherit;
-  cursor: pointer; transition: opacity 0.18s; white-space: nowrap;
+  background: var(--ink);
+  color: var(--paper);
+  border: none;
+  border-radius: var(--r-sm);
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: opacity 0.18s;
+  white-space: nowrap;
 }
-.add-tag button:hover { opacity: 0.8; }
+.add-tag button:hover {
+  opacity: 0.8;
+}
 
-.hint { font-size: 0.78rem; color: var(--ink-4); }
+.hint {
+  font-size: 0.78rem;
+  color: var(--ink-4);
+}
 
 /* Banana */
 .btn-banana {
-  display: flex; align-items: center; gap: 10px;
-  width: 100%; padding: 10px 14px;
-  background: var(--paper); border: 1px solid var(--rule-2);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  background: var(--paper);
+  border: 1px solid var(--rule-2);
   border-radius: var(--r-lg);
-  cursor: pointer; transition: border-color 0.18s, background 0.18s;
-  text-align: left; font-family: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.18s,
+    background 0.18s;
+  text-align: left;
+  font-family: inherit;
 }
 
-.btn-banana:hover { border-color: var(--amber); background: var(--amber-3); }
+.btn-banana:hover {
+  border-color: var(--amber);
+  background: var(--amber-3);
+}
 
-.btn-banana.bananaed { border-color: var(--amber); background: var(--amber-3); }
+.btn-banana.bananaed {
+  border-color: var(--amber);
+  background: var(--amber-3);
+}
 
-.banana-figure { flex-shrink: 0; display: flex; align-items: center; }
+.banana-figure {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
 
 .banana-count {
   font-family: "Courier New", monospace;
-  font-size: 1rem; font-weight: 400;
-  color: var(--ink); flex-shrink: 0;
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--ink);
+  flex-shrink: 0;
 }
 
 .banana-label {
-  font-size: 0.78rem; font-weight: 600;
-  color: var(--ink-3); flex: 1;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-3);
+  flex: 1;
 }
 
-.btn-banana.bananaed .banana-label { color: var(--amber); }
+.btn-banana.bananaed .banana-label {
+  color: var(--amber);
+}
 
-.err-text { font-size: 0.76rem; color: var(--danger); margin-top: 6px; }
+.err-text {
+  font-size: 0.76rem;
+  color: var(--danger);
+  margin-top: 6px;
+}
 
 /* Download */
 .btn-download {
-  width: 100%; padding: 11px;
-  background: var(--ink); color: var(--paper);
-  border: none; border-radius: var(--r-sm);
-  font-size: 0.82rem; font-weight: 700;
-  letter-spacing: 0.03em; text-transform: uppercase;
-  font-family: inherit; cursor: pointer;
+  width: 100%;
+  padding: 11px;
+  background: var(--ink);
+  color: var(--paper);
+  border: none;
+  border-radius: var(--r-sm);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  font-family: inherit;
+  cursor: pointer;
   margin-top: 14px;
-  transition: opacity 0.18s, transform 0.15s;
+  transition:
+    opacity 0.18s,
+    transform 0.15s;
 }
-.btn-download:hover { opacity: 0.82; transform: translateY(-1px); }
+.btn-download:hover {
+  opacity: 0.82;
+  transform: translateY(-1px);
+}
 
 @media (max-width: 1024px) {
-  .sidebar { position: static; max-width: 100%; width: 100%; }
+  .sidebar {
+    position: static;
+    max-width: 100%;
+    width: 100%;
+  }
 }
 </style>

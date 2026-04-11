@@ -11,11 +11,13 @@ const selectedId = ref<number>(0);
 const isLoading = ref(true);
 const hasError = ref(false);
 
-const selectedImage = computed(() =>
-  images.value.find((img) => img.id === selectedId.value) ?? null
+const selectedImage = computed(
+  () => images.value.find((img) => img.id === selectedId.value) ?? null,
 );
 
-const selectImage = (id: number) => { selectedId.value = id; };
+const selectImage = (id: number) => {
+  selectedId.value = id;
+};
 
 const loadHomeImages = async () => {
   try {
@@ -37,7 +39,6 @@ onMounted(loadHomeImages);
 
 <template>
   <div class="home-page">
-
     <div v-if="isLoading" class="state">
       <div class="state-icon">
         <MonkeyFigure pose="sit" :size="56" color="var(--ink-4)" />
@@ -46,7 +47,12 @@ onMounted(loadHomeImages);
     </div>
 
     <div v-else-if="hasError" class="state">
-      <MonkeyFigure pose="hang" :size="48" color="var(--danger)" :opacity="0.5" />
+      <MonkeyFigure
+        pose="hang"
+        :size="48"
+        color="var(--danger)"
+        :opacity="0.5"
+      />
       <p>Could not reach the server.</p>
     </div>
 
@@ -54,11 +60,12 @@ onMounted(loadHomeImages);
       <MonkeyFigure pose="wave" :size="64" color="var(--ink)" />
       <h2>The collection is empty.</h2>
       <p>Upload the first image.</p>
-      <button class="btn-primary" @click="router.push('/upload')">Upload Image</button>
+      <button class="btn-primary" @click="router.push('/upload')">
+        Upload Image
+      </button>
     </div>
 
     <template v-else>
-
       <!-- Hero header -->
       <div class="hero">
         <div class="hero-left">
@@ -67,14 +74,18 @@ onMounted(loadHomeImages);
           <p class="hero-count">{{ images.length }} works indexed</p>
         </div>
         <div class="hero-mark" aria-hidden="true">
-          <MonkeyFigure pose="sit" :size="96" color="var(--ink)" :opacity="0.08" />
+          <MonkeyFigure
+            pose="sit"
+            :size="96"
+            color="var(--ink)"
+            :opacity="0.08"
+          />
         </div>
       </div>
 
       <div class="divider-rule"></div>
 
       <div class="layout">
-
         <!-- Sidebar -->
         <aside class="sidebar">
           <div class="sidebar-top">
@@ -83,7 +94,9 @@ onMounted(loadHomeImages);
           </div>
 
           <select v-model.number="selectedId" class="mobile-select">
-            <option v-for="img in images" :key="img.id" :value="img.id">{{ img.name }}</option>
+            <option v-for="img in images" :key="img.id" :value="img.id">
+              {{ img.name }}
+            </option>
           </select>
 
           <ul class="image-list" role="listbox">
@@ -96,9 +109,15 @@ onMounted(loadHomeImages);
               :aria-selected="img.id === selectedId"
               @click="selectImage(img.id)"
             >
-              <span class="item-index">#{{ String(img.id).padStart(3, '0') }}</span>
+              <span class="item-index"
+                >#{{ String(img.id).padStart(3, "0") }}</span
+              >
               <div class="item-thumb">
-                <img :src="getImagePath(img.id)" :alt="img.name" loading="lazy" />
+                <img
+                  :src="getImagePath(img.id)"
+                  :alt="img.name"
+                  loading="lazy"
+                />
               </div>
               <span class="item-name">{{ img.name }}</span>
             </li>
@@ -108,48 +127,78 @@ onMounted(loadHomeImages);
         <!-- Viewer -->
         <main class="viewer">
           <div v-if="selectedImage" class="viewer-inner">
-
             <div class="image-frame">
-              <img :src="getImagePath(selectedId)" :alt="selectedImage.name" class="main-image" />
+              <img
+                :src="getImagePath(selectedId)"
+                :alt="selectedImage.name"
+                class="main-image"
+              />
               <div class="frame-tag">
-                <span>#{{ String(selectedId).padStart(3, '0') }}</span>
+                <span>#{{ String(selectedId).padStart(3, "0") }}</span>
               </div>
             </div>
 
             <div class="viewer-bar">
               <div class="bar-left">
                 <span class="bar-name">{{ selectedImage.name }}</span>
-                <div v-if="selectedImage.keywords?.length > 0" class="bar-keywords">
-                  <span v-for="kw in selectedImage.keywords.slice(0,4)" :key="kw" class="kw">{{ kw }}</span>
+                <div
+                  v-if="selectedImage.keywords?.length > 0"
+                  class="bar-keywords"
+                >
+                  <span
+                    v-for="kw in selectedImage.keywords.slice(0, 4)"
+                    :key="kw"
+                    class="kw"
+                    >{{ kw }}</span
+                  >
                 </div>
               </div>
               <div class="bar-actions">
-                <button class="btn-ghost" @click="router.push('/gallery')">Open in Gallery</button>
-                <a :href="getImagePath(selectedId)" :download="selectedImage.name" class="btn-primary">
+                <button class="btn-ghost" @click="router.push('/gallery')">
+                  Open in Gallery
+                </button>
+                <a
+                  :href="getImagePath(selectedId)"
+                  :download="selectedImage.name"
+                  class="btn-primary"
+                >
                   Download
                 </a>
               </div>
             </div>
-
           </div>
         </main>
-
       </div>
     </template>
   </div>
 </template>
 
 <style scoped>
-.home-page { width: 100%; animation: emerge 0.3s ease; }
+.home-page {
+  width: 100%;
+  animation: emerge 0.3s ease;
+}
 
 /* State */
 .state {
-  display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: 16px; min-height: 55vh; text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 55vh;
+  text-align: center;
 }
-.state-icon { animation: monkey-float 4s ease-in-out infinite; }
-.state h2 { font-size: 1.4rem; }
-.state p  { color: var(--ink-3); font-size: 0.9rem; }
+.state-icon {
+  animation: monkey-float 4s ease-in-out infinite;
+}
+.state h2 {
+  font-size: 1.4rem;
+}
+.state p {
+  color: var(--ink-3);
+  font-size: 0.9rem;
+}
 
 /* Hero */
 .hero {
@@ -177,7 +226,9 @@ onMounted(loadHomeImages);
   letter-spacing: -0.03em;
 }
 
-.hero h1 span { color: var(--amber); }
+.hero h1 span {
+  color: var(--amber);
+}
 
 .hero-count {
   margin-top: 10px;
@@ -185,9 +236,16 @@ onMounted(loadHomeImages);
   color: var(--ink-3);
 }
 
-.hero-mark { flex-shrink: 0; margin-top: -8px; }
+.hero-mark {
+  flex-shrink: 0;
+  margin-top: -8px;
+}
 
-.divider-rule { height: 1px; background: var(--rule); margin-bottom: 28px; }
+.divider-rule {
+  height: 1px;
+  background: var(--rule);
+  margin-bottom: 28px;
+}
 
 /* Layout */
 .layout {
@@ -259,8 +317,12 @@ onMounted(loadHomeImages);
   flex-shrink: 0;
 }
 
-.image-item:hover { background: var(--paper); }
-.image-item.active { background: var(--amber-3); }
+.image-item:hover {
+  background: var(--paper);
+}
+.image-item.active {
+  background: var(--amber-3);
+}
 
 .item-index {
   font-family: "Courier New", monospace;
@@ -270,7 +332,9 @@ onMounted(loadHomeImages);
   width: 28px;
 }
 
-.image-item.active .item-index { color: var(--amber); }
+.image-item.active .item-index {
+  color: var(--amber);
+}
 
 .item-thumb {
   width: 34px;
@@ -281,7 +345,12 @@ onMounted(loadHomeImages);
   border: 1px solid var(--rule);
 }
 
-.item-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.item-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 
 .item-name {
   font-size: 0.78rem;
@@ -292,16 +361,31 @@ onMounted(loadHomeImages);
   flex: 1;
 }
 
-.image-item.active .item-name { color: var(--ink); font-weight: 600; }
+.image-item.active .item-name {
+  color: var(--ink);
+  font-weight: 600;
+}
 
-.mobile-select { display: none; }
+.mobile-select {
+  display: none;
+}
 
 /* Viewer */
-.viewer { display: flex; flex-direction: column; overflow: hidden; }
-.viewer-inner { display: flex; flex-direction: column; height: 100%; gap: 10px; }
+.viewer {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.viewer-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 10px;
+}
 
 .image-frame {
-  flex: 1; min-height: 0;
+  flex: 1;
+  min-height: 0;
   position: relative;
   background: var(--white);
   border: 1px solid var(--rule);
@@ -313,13 +397,16 @@ onMounted(loadHomeImages);
 }
 
 .main-image {
-  max-width: 100%; max-height: 100%;
-  object-fit: contain; display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
 }
 
 .frame-tag {
   position: absolute;
-  top: 12px; left: 12px;
+  top: 12px;
+  left: 12px;
   background: var(--paper);
   border: 1px solid var(--rule-2);
   border-radius: var(--r-xs);
@@ -341,7 +428,12 @@ onMounted(loadHomeImages);
   flex-shrink: 0;
 }
 
-.bar-left { display: flex; flex-direction: column; gap: 5px; overflow: hidden; }
+.bar-left {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow: hidden;
+}
 
 .bar-name {
   font-size: 0.92rem;
@@ -352,7 +444,11 @@ onMounted(loadHomeImages);
   text-overflow: ellipsis;
 }
 
-.bar-keywords { display: flex; gap: 4px; flex-wrap: wrap; }
+.bar-keywords {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
 
 .kw {
   font-size: 0.68rem;
@@ -365,21 +461,36 @@ onMounted(loadHomeImages);
   text-transform: lowercase;
 }
 
-.bar-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.bar-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
 
 /* Buttons */
 .btn-primary {
-  display: inline-flex; align-items: center; gap: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 8px 18px;
   background: var(--ink);
   color: var(--paper);
   border: none;
   border-radius: var(--r-sm);
-  font-size: 0.82rem; font-weight: 600; letter-spacing: 0.01em;
-  cursor: pointer; text-decoration: none;
-  transition: opacity 0.18s, transform 0.15s;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    opacity 0.18s,
+    transform 0.15s;
 }
-.btn-primary:hover { opacity: 0.82; transform: translateY(-1px); color: var(--paper); }
+.btn-primary:hover {
+  opacity: 0.82;
+  transform: translateY(-1px);
+  color: var(--paper);
+}
 
 .btn-ghost {
   padding: 8px 14px;
@@ -387,31 +498,63 @@ onMounted(loadHomeImages);
   color: var(--ink-2);
   border: 1px solid var(--rule-2);
   border-radius: var(--r-sm);
-  font-size: 0.82rem; font-weight: 500;
+  font-size: 0.82rem;
+  font-weight: 500;
   cursor: pointer;
-  transition: color 0.18s, border-color 0.18s;
+  transition:
+    color 0.18s,
+    border-color 0.18s;
 }
-.btn-ghost:hover { color: var(--ink); border-color: var(--rule-3); }
+.btn-ghost:hover {
+  color: var(--ink);
+  border-color: var(--rule-3);
+}
 
 /* Responsive */
-@media (max-width: 900px) { .layout { grid-template-columns: 190px 1fr; } }
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: 190px 1fr;
+  }
+}
 
 @media (max-width: 600px) {
-  .layout { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; }
-  .sidebar { overflow: visible; }
+  .layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    height: auto;
+  }
+  .sidebar {
+    overflow: visible;
+  }
   .mobile-select {
-    display: block; width: 100%;
+    display: block;
+    width: 100%;
     padding: 9px 12px;
     background: var(--white);
     border: 1px solid var(--rule-2);
     border-radius: var(--r-sm);
     color: var(--ink);
-    font-size: 0.88rem; cursor: pointer;
+    font-size: 0.88rem;
+    cursor: pointer;
   }
-  .image-list { display: none; }
-  .viewer { min-height: 55vw; }
-  .viewer-bar { flex-direction: column; align-items: flex-start; }
-  .bar-actions { width: 100%; }
-  .btn-primary, .btn-ghost { flex: 1; text-align: center; justify-content: center; }
+  .image-list {
+    display: none;
+  }
+  .viewer {
+    min-height: 55vw;
+  }
+  .viewer-bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .bar-actions {
+    width: 100%;
+  }
+  .btn-primary,
+  .btn-ghost {
+    flex: 1;
+    text-align: center;
+    justify-content: center;
+  }
 }
 </style>

@@ -41,7 +41,7 @@ const handleLogout = async () => {
   }, 320);
 };
 
-const goToUpload  = () => router.push("/upload");
+const goToUpload = () => router.push("/upload");
 const goToGallery = () => router.push("/gallery");
 
 onMounted(loadProfile);
@@ -49,7 +49,6 @@ onMounted(loadProfile);
 
 <template>
   <div v-if="user" class="profile-page">
-
     <!-- Page header -->
     <div class="page-header">
       <p class="page-label">Profile</p>
@@ -59,16 +58,21 @@ onMounted(loadProfile);
     <div class="header-rule"></div>
 
     <div class="profile-grid">
-
       <!-- Left column: identity -->
       <div class="col-identity">
-
         <div class="identity-card">
           <div class="avatar-block">
             <div class="avatar-figure">
-              <MonkeyFigure pose="sit" :size="64" color="var(--ink)" :opacity="0.85" />
+              <MonkeyFigure
+                pose="sit"
+                :size="64"
+                color="var(--ink)"
+                :opacity="0.85"
+              />
             </div>
-            <div class="avatar-letter">{{ user.username.charAt(0).toUpperCase() }}</div>
+            <div class="avatar-letter">
+              {{ user.username.charAt(0).toUpperCase() }}
+            </div>
           </div>
 
           <div class="identity-fields">
@@ -83,7 +87,9 @@ onMounted(loadProfile);
             <div class="i-field">
               <span class="i-label">Member Since</span>
               <span v-if="isLoadingProfile" class="i-val i-loading">—</span>
-              <span v-else class="i-val i-mono">{{ profile?.joinDate ?? '—' }}</span>
+              <span v-else class="i-val i-mono">{{
+                profile?.joinDate ?? "—"
+              }}</span>
             </div>
           </div>
         </div>
@@ -91,13 +97,17 @@ onMounted(loadProfile);
         <!-- Stats -->
         <div class="stats-row">
           <div class="stat">
-            <span class="stat-num" v-if="!isLoadingProfile">{{ profile?.likedImageIds?.length ?? 0 }}</span>
+            <span class="stat-num" v-if="!isLoadingProfile">{{
+              profile?.likedImageIds?.length ?? 0
+            }}</span>
             <span class="stat-num i-loading" v-else>—</span>
             <span class="stat-label">Liked Images</span>
           </div>
           <div class="stat-divider"></div>
           <div class="stat">
-            <span class="stat-num" v-if="!isLoadingProfile">{{ profile?.comments?.length ?? 0 }}</span>
+            <span class="stat-num" v-if="!isLoadingProfile">{{
+              profile?.comments?.length ?? 0
+            }}</span>
             <span class="stat-num i-loading" v-else>—</span>
             <span class="stat-label">Comments</span>
           </div>
@@ -107,18 +117,29 @@ onMounted(loadProfile);
 
         <!-- Actions -->
         <div class="actions">
-          <button class="btn-action btn-primary" @click="goToUpload">Upload Image</button>
-          <button class="btn-action btn-ghost" @click="goToGallery">Open Gallery</button>
-          <button ref="logoutRef" class="btn-action btn-out" @click="handleLogout">Sign Out</button>
+          <button class="btn-action btn-primary" @click="goToUpload">
+            Upload Image
+          </button>
+          <button class="btn-action btn-ghost" @click="goToGallery">
+            Open Gallery
+          </button>
+          <button
+            ref="logoutRef"
+            class="btn-action btn-out"
+            @click="handleLogout"
+          >
+            Sign Out
+          </button>
         </div>
-
       </div>
 
       <!-- Right column: activity -->
       <div class="col-activity">
-
         <!-- Liked images -->
-        <div class="activity-block" v-if="profile && profile.likedImageIds?.length > 0">
+        <div
+          class="activity-block"
+          v-if="profile && profile.likedImageIds?.length > 0"
+        >
           <div class="block-head">
             <p class="block-label">Appreciated</p>
             <h3>Liked Images</h3>
@@ -130,8 +151,12 @@ onMounted(loadProfile);
               class="liked-thumb"
               @click="goToGallery"
             >
-              <img :src="getImagePath(imgId)" :alt="`Image ${imgId}`" loading="lazy" />
-              <div class="thumb-id">#{{ String(imgId).padStart(3,'0') }}</div>
+              <img
+                :src="getImagePath(imgId)"
+                :alt="`Image ${imgId}`"
+                loading="lazy"
+              />
+              <div class="thumb-id">#{{ String(imgId).padStart(3, "0") }}</div>
             </div>
           </div>
         </div>
@@ -152,10 +177,16 @@ onMounted(loadProfile);
 
           <template v-else-if="profile">
             <ul v-if="profile.comments?.length > 0" class="comments-list">
-              <li v-for="c in profile.comments" :key="c.id" class="comment-item">
+              <li
+                v-for="c in profile.comments"
+                :key="c.id"
+                class="comment-item"
+              >
                 <div class="comment-meta">
                   <span class="comment-ref">Image #{{ c.imageId }}</span>
-                  <span class="comment-date">{{ c.createdAt?.slice(0, 10) }}</span>
+                  <span class="comment-date">{{
+                    c.createdAt?.slice(0, 10)
+                  }}</span>
                 </div>
                 <p class="comment-body">{{ c.content }}</p>
               </li>
@@ -163,29 +194,38 @@ onMounted(loadProfile);
             <p v-else class="empty-note">No comments published yet.</p>
           </template>
         </div>
-
       </div>
     </div>
-
   </div>
 </template>
 
 <style scoped>
-.profile-page { animation: emerge 0.3s ease; }
+.profile-page {
+  animation: emerge 0.3s ease;
+}
 
 /* Header */
 .page-label {
-  font-size: 0.68rem; font-weight: 700;
-  letter-spacing: 0.1em; text-transform: uppercase;
-  color: var(--ink-4); margin-bottom: 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+  margin-bottom: 6px;
 }
 
 h1 {
   font-size: clamp(2rem, 5vw, 3rem);
-  font-weight: 700; letter-spacing: -0.03em; color: var(--ink);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--ink);
 }
 
-.header-rule { height: 2px; background: var(--ink); margin: 20px 0 28px; }
+.header-rule {
+  height: 2px;
+  background: var(--ink);
+  margin: 20px 0 28px;
+}
 
 /* Grid */
 .profile-grid {
@@ -208,33 +248,61 @@ h1 {
 }
 
 .avatar-block {
-  display: flex; align-items: center; gap: 14px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
 }
 
-.avatar-figure { flex-shrink: 0; }
-
-.avatar-letter {
-  width: 52px; height: 52px;
-  background: var(--amber);
-  color: var(--ink);
-  font-size: 1.4rem; font-weight: 700;
-  border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
+.avatar-figure {
   flex-shrink: 0;
 }
 
-.identity-fields { display: flex; flex-direction: column; gap: 10px; }
-
-.i-field { display: flex; flex-direction: column; gap: 3px; }
-
-.i-label {
-  font-size: 0.62rem; font-weight: 700;
-  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-4);
+.avatar-letter {
+  width: 52px;
+  height: 52px;
+  background: var(--amber);
+  color: var(--ink);
+  font-size: 1.4rem;
+  font-weight: 700;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
-.i-val { font-size: 0.86rem; font-weight: 500; color: var(--ink); }
-.i-mono { font-family: "Courier New", monospace; font-size: 0.82rem; }
-.i-loading { color: var(--ink-4); }
+.identity-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.i-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.i-label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+}
+
+.i-val {
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+.i-mono {
+  font-family: "Courier New", monospace;
+  font-size: 0.82rem;
+}
+.i-loading {
+  color: var(--ink-4);
+}
 
 /* Stats row */
 .stats-row {
@@ -249,61 +317,104 @@ h1 {
 }
 
 .stat {
-  flex: 1; display: flex; flex-direction: column;
-  align-items: center; gap: 4px; text-align: center;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
 }
 
 .stat-num {
-  font-size: 1.6rem; font-weight: 700;
-  letter-spacing: -0.03em; color: var(--ink);
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--ink);
   font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
 .stat-label {
-  font-size: 0.64rem; font-weight: 600;
-  letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-4);
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-4);
 }
 
-.stat-divider { width: 1px; height: 32px; background: var(--rule); }
+.stat-divider {
+  width: 1px;
+  height: 32px;
+  background: var(--rule);
+}
 
 /* Actions */
-.actions { display: flex; flex-direction: column; gap: 8px; }
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 
 .btn-action {
-  width: 100%; padding: 11px;
+  width: 100%;
+  padding: 11px;
   border-radius: var(--r-sm);
-  font-size: 0.82rem; font-weight: 700;
-  letter-spacing: 0.03em; text-transform: uppercase;
-  font-family: inherit; cursor: pointer;
-  transition: opacity 0.18s, transform 0.15s;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    opacity 0.18s,
+    transform 0.15s;
 }
-.btn-action:hover { transform: translateY(-1px); }
+.btn-action:hover {
+  transform: translateY(-1px);
+}
 
 .btn-primary {
-  background: var(--ink); color: var(--paper); border: none;
+  background: var(--ink);
+  color: var(--paper);
+  border: none;
 }
-.btn-primary:hover { opacity: 0.82; }
+.btn-primary:hover {
+  opacity: 0.82;
+}
 
 .btn-ghost {
-  background: transparent; color: var(--ink-2);
+  background: transparent;
+  color: var(--ink-2);
   border: 1px solid var(--rule-2);
 }
-.btn-ghost:hover { color: var(--ink); border-color: var(--rule-3); }
+.btn-ghost:hover {
+  color: var(--ink);
+  border-color: var(--rule-3);
+}
 
 .btn-out {
-  background: transparent; color: var(--danger);
+  background: transparent;
+  color: var(--danger);
   border: 1px solid rgba(168, 50, 40, 0.3);
 }
-.btn-out:hover { background: var(--danger-2); }
+.btn-out:hover {
+  background: var(--danger-2);
+}
 
 .error-msg {
-  font-size: 0.82rem; color: var(--danger);
-  background: var(--danger-2); border: 1px solid rgba(168,50,40,0.15);
-  border-radius: var(--r-sm); padding: 9px 12px;
+  font-size: 0.82rem;
+  color: var(--danger);
+  background: var(--danger-2);
+  border: 1px solid rgba(168, 50, 40, 0.15);
+  border-radius: var(--r-sm);
+  padding: 9px 12px;
 }
 
 /* Activity column */
-.col-activity { display: flex; flex-direction: column; gap: 22px; }
+.col-activity {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
 
 .activity-block {
   background: var(--white);
@@ -312,17 +423,25 @@ h1 {
   padding: 20px 22px;
 }
 
-.block-head { margin-bottom: 14px; }
+.block-head {
+  margin-bottom: 14px;
+}
 
 .block-label {
-  font-size: 0.62rem; font-weight: 700;
-  letter-spacing: 0.1em; text-transform: uppercase;
-  color: var(--ink-4); margin-bottom: 4px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+  margin-bottom: 4px;
 }
 
 h3 {
-  font-size: 1rem; font-weight: 700;
-  letter-spacing: -0.02em; color: var(--ink); margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin: 0;
 }
 
 /* Liked grid */
@@ -341,27 +460,50 @@ h3 {
   position: relative;
   transition: transform 0.18s;
 }
-.liked-thumb:hover { transform: scale(1.04); }
-.liked-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.liked-thumb:hover {
+  transform: scale(1.04);
+}
+.liked-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 
 .thumb-id {
-  position: absolute; bottom: 0; width: 100%;
-  background: rgba(240,235,224,0.9); backdrop-filter: blur(3px);
-  font-family: "Courier New", monospace; font-size: 0.62rem;
-  color: var(--ink-3); text-align: center; padding: 2px;
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  background: rgba(240, 235, 224, 0.9);
+  backdrop-filter: blur(3px);
+  font-family: "Courier New", monospace;
+  font-size: 0.62rem;
+  color: var(--ink-3);
+  text-align: center;
+  padding: 2px;
   border-top: 1px solid var(--rule);
 }
 
 /* Loading state */
 .loading-state {
-  display: flex; align-items: center; gap: 10px;
-  font-size: 0.84rem; color: var(--ink-4);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.84rem;
+  color: var(--ink-4);
 }
 
-.loading-figure { animation: monkey-float 3s ease-in-out infinite; }
+.loading-figure {
+  animation: monkey-float 3s ease-in-out infinite;
+}
 
 /* Comments */
-.comments-list { display: flex; flex-direction: column; gap: 10px; list-style: none; }
+.comments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+}
 
 .comment-item {
   background: var(--paper);
@@ -371,22 +513,37 @@ h3 {
 }
 
 .comment-meta {
-  display: flex; justify-content: space-between; margin-bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
 }
 
 .comment-ref {
   font-family: "Courier New", monospace;
-  font-size: 0.7rem; color: var(--amber);
+  font-size: 0.7rem;
+  color: var(--amber);
 }
 
-.comment-date { font-size: 0.7rem; color: var(--ink-4); }
+.comment-date {
+  font-size: 0.7rem;
+  color: var(--ink-4);
+}
 
-.comment-body { font-size: 0.86rem; color: var(--ink-2); line-height: 1.4; }
+.comment-body {
+  font-size: 0.86rem;
+  color: var(--ink-2);
+  line-height: 1.4;
+}
 
-.empty-note { font-size: 0.86rem; color: var(--ink-4); }
+.empty-note {
+  font-size: 0.86rem;
+  color: var(--ink-4);
+}
 
 /* Responsive */
 @media (max-width: 900px) {
-  .profile-grid { grid-template-columns: 1fr; }
+  .profile-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

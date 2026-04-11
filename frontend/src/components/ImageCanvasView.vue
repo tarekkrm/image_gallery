@@ -1,28 +1,37 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref } from "vue";
 
-const props = defineProps<{ imagePath: string; filterCss: string; }>();
+const props = defineProps<{ imagePath: string; filterCss: string }>();
 
-const zoomLevel  = ref(1);
+const zoomLevel = ref(1);
 const zoomOffset = ref({ x: 0, y: 0 });
 const isDragging = ref(false);
-const dragStart  = ref({ x: 0, y: 0 });
+const dragStart = ref({ x: 0, y: 0 });
 
 const onWheel = (e: WheelEvent) => {
   e.preventDefault();
-  zoomLevel.value = Math.min(5, Math.max(1, zoomLevel.value + (e.deltaY > 0 ? -0.2 : 0.2)));
+  zoomLevel.value = Math.min(
+    5,
+    Math.max(1, zoomLevel.value + (e.deltaY > 0 ? -0.2 : 0.2)),
+  );
   if (zoomLevel.value === 1) zoomOffset.value = { x: 0, y: 0 };
 };
 
 const onMouseDown = (e: MouseEvent) => {
   if (zoomLevel.value <= 1) return;
   isDragging.value = true;
-  dragStart.value = { x: e.clientX - zoomOffset.value.x, y: e.clientY - zoomOffset.value.y };
+  dragStart.value = {
+    x: e.clientX - zoomOffset.value.x,
+    y: e.clientY - zoomOffset.value.y,
+  };
 };
 
 const onMouseMove = (e: MouseEvent) => {
   if (!isDragging.value) return;
-  zoomOffset.value = { x: e.clientX - dragStart.value.x, y: e.clientY - dragStart.value.y };
+  zoomOffset.value = {
+    x: e.clientX - dragStart.value.x,
+    y: e.clientY - dragStart.value.y,
+  };
 };
 </script>
 
@@ -40,7 +49,7 @@ const onMouseMove = (e: MouseEvent) => {
       :src="imagePath"
       :style="{
         transform: `scale(${zoomLevel}) translate(${zoomOffset.x / zoomLevel}px, ${zoomOffset.y / zoomLevel}px)`,
-        filter: filterCss
+        filter: filterCss,
       }"
     />
 
@@ -48,9 +57,7 @@ const onMouseMove = (e: MouseEvent) => {
       {{ Math.round(zoomLevel * 100) }}%
     </div>
 
-    <div class="zoom-hint" v-if="zoomLevel === 1">
-      Scroll to zoom
-    </div>
+    <div class="zoom-hint" v-if="zoomLevel === 1">Scroll to zoom</div>
   </div>
 </template>
 
@@ -82,12 +89,17 @@ const onMouseMove = (e: MouseEvent) => {
   display: block;
 }
 
-.canvas-frame.zoomed   { cursor: grab; }
-.canvas-frame.dragging { cursor: grabbing; }
+.canvas-frame.zoomed {
+  cursor: grab;
+}
+.canvas-frame.dragging {
+  cursor: grabbing;
+}
 
 .zoom-tag {
   position: absolute;
-  top: 12px; right: 12px;
+  top: 12px;
+  right: 12px;
   background: var(--paper);
   border: 1px solid var(--rule-2);
   border-radius: var(--r-xs);

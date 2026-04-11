@@ -352,7 +352,9 @@ export async function getLikeStatus(imageId: number): Promise<LikeStatus> {
  * @param imageId identifier of the image to query
  * @returns liker list returned by the backend
  */
-export async function getImageLikeUsers(imageId: number): Promise<ImageLikeUser[]> {
+export async function getImageLikeUsers(
+  imageId: number,
+): Promise<ImageLikeUser[]> {
   const response = await axios.get(`/images/${imageId}/likes/users`);
   return response.data;
 }
@@ -363,7 +365,9 @@ export async function getImageLikeUsers(imageId: number): Promise<ImageLikeUser[
  * @param imageId identifier of the target image
  * @returns comments sorted by publication date, newest first
  */
-export async function getImageComments(imageId: number): Promise<ImageComment[]> {
+export async function getImageComments(
+  imageId: number,
+): Promise<ImageComment[]> {
   const response = await axios.get(`/images/${imageId}/comments`);
   return response.data;
 }

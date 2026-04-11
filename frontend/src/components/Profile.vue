@@ -91,12 +91,6 @@ onMounted(loadProfile);
         <!-- Stats -->
         <div class="stats-row">
           <div class="stat">
-            <span class="stat-num" v-if="!isLoadingProfile">{{ profile?.bananaCount ?? 0 }}</span>
-            <span class="stat-num i-loading" v-else>—</span>
-            <span class="stat-label">Appreciations</span>
-          </div>
-          <div class="stat-divider"></div>
-          <div class="stat">
             <span class="stat-num" v-if="!isLoadingProfile">{{ profile?.likedImageIds?.length ?? 0 }}</span>
             <span class="stat-num i-loading" v-else>—</span>
             <span class="stat-label">Liked Images</span>

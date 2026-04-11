@@ -3,7 +3,7 @@ import { ref, onMounted, watch, computed } from "vue";
 import {
   getAllImages, getImagePath, getMetaData, getLikeStatus,
   likeImage, unlikeImage, deleteKeyword, addKeyword,
-  getSimilarImages,
+  getSimilarImages, deleteImage,
   type Image as GalleryImage, type ImageMetadata
 } from "../http-api";
 import { currentUser } from "../auth";
@@ -56,6 +56,33 @@ const downloadRaw = async () => {
   link.click();
 };
 
+/**
+ * Deletes an image from the carousel view and refreshes the list.
+ *
+ * @param imageId identifier of the image to delete
+ */
+const deleteFromGallery = async (imageId: number) => {
+  if (!confirm('Delete this image permanently?')) return;
+  try {
+    await deleteImage(imageId);
+    images.value = images.value.filter(img => img.id !== imageId);
+  } catch (err) { console.error('Delete failed:', err); }
+};
+
+/**
+ * Downloads an image directly from the carousel without opening the detail view.
+ *
+ * @param image image to download
+ */
+const downloadFromCarousel = async (image: GalleryImage) => {
+  const res  = await fetch(getImagePath(image.id));
+  const blob = await res.blob();
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = `IMG_${image.name}.jpg`;
+  link.click();
+};
+
 watch([similarityCount, selectedDescriptor], () => { if (selectedImage.value) loadAllDetails(selectedImage.value.id); });
 watch(() => selectedImage.value?.id, (id) => { if (id) { resetAdjustments(); loadAllDetails(id); } });
 onMounted(async () => { images.value = await getAllImages(); });
@@ -65,7 +92,10 @@ onMounted(async () => { images.value = await getAllImages(); });
   <div class="gallery-root">
 
     <ImageCarousel v-if="!selectedImage" :images="images"
-      :can-manage="canManage" @select="selectedImage = $event" />
+      :can-manage="canManage"
+      @select="selectedImage = $event"
+      @delete="deleteFromGallery"
+      @download="downloadFromCarousel" />
 
     <div v-else class="editor">
 

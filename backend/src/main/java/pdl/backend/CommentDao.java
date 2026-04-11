@@ -65,6 +65,35 @@ public class CommentDao {
   }
 
   /**
+   * Retrieves the comments associated with an image along with the author's username.
+   *
+   * @param imageId identifier of the image to fetch comments for
+   * @return a list of enriched comment projections ordered from newest to oldest
+   */
+  public List<ImageCommentView> findDetailedByImageId(Long imageId) {
+    final String sql =
+        "SELECT c.id, c.user_id, c.image_id, c.content, c.created_at, u.username "
+            + "FROM "
+            + qualifiedTable("comments")
+            + " c JOIN "
+            + qualifiedTable("users")
+            + " u ON u.id = c.user_id "
+            + "WHERE c.image_id = ? ORDER BY c.created_at DESC, c.id DESC";
+
+    return jdbcTemplate.query(
+        sql,
+        (rs, rowNum) ->
+            new ImageCommentView(
+                rs.getLong("id"),
+                rs.getLong("user_id"),
+                rs.getLong("image_id"),
+                rs.getString("username"),
+                rs.getString("content"),
+                rs.getTimestamp("created_at").toLocalDateTime()),
+        imageId);
+  }
+
+  /**
    * Retrieves all comments published by a specific user. Results are ordered by creation date
    * (newest first).
    *

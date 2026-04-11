@@ -454,6 +454,22 @@ public class ImageController {
   }
 
   /**
+   * Returns the users who liked an image.
+   *
+   * @param id identifier of the image
+   * @return list of users who liked the image, or 404 when the image is missing
+   */
+  @GetMapping(value = "/images/{id}/likes/users", produces = MediaType.APPLICATION_JSON_VALUE)
+  @ResponseBody
+  public ResponseEntity<?> getLikeUsers(@PathVariable long id) {
+    if (imageDao.retrieve(id).isEmpty()) {
+      return ResponseEntity.notFound().build();
+    }
+
+    return ResponseEntity.ok(imageDao.getLikeUsers(id));
+  }
+
+  /**
    * Ensures the current request is associated with an authenticated session.
    *
    * @param request current servlet request used to resolve the authenticated user

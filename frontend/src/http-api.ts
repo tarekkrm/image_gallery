@@ -294,6 +294,26 @@ export interface LikeStatus {
 }
 
 /**
+ * Comment payload returned by the image social endpoints.
+ */
+export interface ImageComment {
+  id: number;
+  userId: number;
+  imageId: number;
+  authorName: string;
+  content: string;
+  createdAt: string;
+}
+
+/**
+ * Minimal user payload returned by the image like details endpoint.
+ */
+export interface ImageLikeUser {
+  userId: number;
+  username: string;
+}
+
+/**
  * Records a like from the authenticated user on the given image.
  *
  * @param imageId identifier of the image to like
@@ -324,6 +344,41 @@ export async function unlikeImage(imageId: number): Promise<void> {
 export async function getLikeStatus(imageId: number): Promise<LikeStatus> {
   const response = await axios.get(`/images/${imageId}/likes`);
   return response.data;
+}
+
+/**
+ * Returns the users who liked an image.
+ *
+ * @param imageId identifier of the image to query
+ * @returns liker list returned by the backend
+ */
+export async function getImageLikeUsers(imageId: number): Promise<ImageLikeUser[]> {
+  const response = await axios.get(`/images/${imageId}/likes/users`);
+  return response.data;
+}
+
+/**
+ * Returns the ordered list of comments published on an image.
+ *
+ * @param imageId identifier of the target image
+ * @returns comments sorted by publication date, newest first
+ */
+export async function getImageComments(imageId: number): Promise<ImageComment[]> {
+  const response = await axios.get(`/images/${imageId}/comments`);
+  return response.data;
+}
+
+/**
+ * Posts a new comment on an image.
+ *
+ * @param imageId identifier of the target image
+ * @param content comment body to persist
+ */
+export async function addImageComment(
+  imageId: number,
+  content: string,
+): Promise<void> {
+  await axios.post(`/images/${imageId}/comments`, { content });
 }
 
 // ---------------------------------------------------------------------------

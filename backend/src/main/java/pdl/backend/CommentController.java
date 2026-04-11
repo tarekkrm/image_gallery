@@ -1,10 +1,12 @@
 package pdl.backend;
 
 import jakarta.servlet.http.HttpSession;
+import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -20,7 +22,24 @@ import org.springframework.web.bind.annotation.RestController;
 public class CommentController {
 
   @Autowired private CommentService commentService;
+  @Autowired private CommentDao commentDao;
   @Autowired private ImageDao imageDao;
+
+  /**
+   * Returns the ordered list of comments attached to an image.
+   *
+   * @param imageId identifier of the requested image
+   * @return 200 with the comment list, or 404 when the image does not exist
+   */
+  @GetMapping("/{imageId}/comments")
+  public ResponseEntity<?> getComments(@PathVariable Long imageId) {
+    if (imageDao.retrieve(imageId).isEmpty()) {
+      return ResponseEntity.notFound().build();
+    }
+
+    List<ImageCommentView> comments = commentDao.findDetailedByImageId(imageId);
+    return ResponseEntity.ok(comments);
+  }
 
   /**
    * Endpoint to store a new comment for a specific image. * @param imageId The unique identifier of
@@ -34,7 +53,7 @@ public class CommentController {
   public ResponseEntity<?> addComment(
       @PathVariable Long imageId, @RequestBody Map<String, String> payload, HttpSession session) {
     if (imageDao.retrieve(imageId).isEmpty()) {
-      throw new IllegalArgumentException("Image not found with id: " + imageId);
+      return ResponseEntity.notFound().build();
     }
 
     // 1. Security check: Retrieve the authenticated user ID from the session.
@@ -60,6 +79,8 @@ public class CommentController {
 
       // Return 201 Created status to indicate successful persistence.
       return ResponseEntity.status(HttpStatus.CREATED).build();
+    } catch (IllegalArgumentException e) {
+      return ResponseEntity.badRequest().body(e.getMessage());
     } catch (Exception e) {
       // 4. Error Handling: Catch potential SQL constraints or image existence issues.
       return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)

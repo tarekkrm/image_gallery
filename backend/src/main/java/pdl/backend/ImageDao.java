@@ -526,6 +526,24 @@ public class ImageDao implements Dao<Image>, InitializingBean {
   }
 
   /**
+   * Returns the users who liked a given image.
+   *
+   * @param imageId identifier of the image
+   * @return user projections containing ids and usernames
+   */
+  public List<ImageLikeUserView> getLikeUsers(long imageId) {
+    return jdbcTemplate.query(
+        "SELECT l.user_id, u.username FROM "
+            + qualifiedTable("image_likes")
+            + " l JOIN "
+            + qualifiedTable("users")
+            + " u ON u.id = l.user_id "
+            + "WHERE l.image_id = ? ORDER BY u.username ASC",
+        (rs, rowNum) -> new ImageLikeUserView(rs.getLong("user_id"), rs.getString("username")),
+        imageId);
+  }
+
+  /**
    * Returns the total number of likes the given user has given across all images.
    *
    * @param userId identifier of the user

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import axios from 'axios';
 import { useMonkeyParty } from './useMonkeyParty';
@@ -8,22 +8,62 @@ import MonkeyFigure from './MonkeyFigure.vue';
 const router = useRouter();
 const { spawnCelebration } = useMonkeyParty();
 
-const username       = ref('');
-const email          = ref('');
-const password       = ref('');
+const username        = ref('');
+const email           = ref('');
+const password        = ref('');
 const confirmPassword = ref('');
-const errorMessage   = ref('');
-const isSubmitting   = ref(false);
+const errorMessage    = ref('');
+const isSubmitting    = ref(false);
+
+// Show/hide password toggles
+const showPassword        = ref(false);
+const showConfirmPassword = ref(false);
+
+/**
+ * Password strength rules — each returns true when the rule is satisfied.
+ */
+const rules = computed(() => ({
+  length:  password.value.length >= 8,
+  upper:   /[A-Z]/.test(password.value),
+  lower:   /[a-z]/.test(password.value),
+  digit:   /[0-9]/.test(password.value),
+  special: /[^A-Za-z0-9]/.test(password.value),
+}));
+
+/** Number of rules currently passing. */
+const rulesPassed = computed(() => Object.values(rules.value).filter(Boolean).length);
+
+/** Visual strength level — 0 to 3. */
+const strength = computed(() => {
+  const n = rulesPassed.value;
+  if (n <= 1) return 0;
+  if (n === 2) return 1;
+  if (n === 3) return 2;
+  return 3;
+});
+
+const strengthLabel = computed(() =>
+  ['', 'Weak', 'Fair', 'Strong'][strength.value]
+);
 
 const validate = (): boolean => {
   if (!username.value || !email.value || !password.value || !confirmPassword.value) {
     errorMessage.value = 'All fields are required.'; return false;
   }
-  if (password.value !== confirmPassword.value) {
-    errorMessage.value = 'Passwords do not match.'; return false;
-  }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)) {
     errorMessage.value = 'Please enter a valid email address.'; return false;
+  }
+  if (!rules.value.length) {
+    errorMessage.value = 'Password must be at least 8 characters.'; return false;
+  }
+  if (!rules.value.upper) {
+    errorMessage.value = 'Password must contain at least one uppercase letter.'; return false;
+  }
+  if (!rules.value.special) {
+    errorMessage.value = 'Password must contain at least one special character.'; return false;
+  }
+  if (password.value !== confirmPassword.value) {
+    errorMessage.value = 'Passwords do not match.'; return false;
   }
   return true;
 };
@@ -85,15 +125,50 @@ const handleRegister = async () => {
           <div class="fields-row">
             <div class="field">
               <label for="password">Password</label>
-              <input id="password" v-model="password" type="password"
-                placeholder="••••••••" :disabled="isSubmitting" required />
+              <div class="input-wrap">
+                <input id="password" v-model="password"
+                  :type="showPassword ? 'text' : 'password'"
+                  placeholder="Min. 8 characters" :disabled="isSubmitting" required />
+                <button type="button" class="eye-btn" @click="showPassword = !showPassword"
+                  :title="showPassword ? 'Hide password' : 'Show password'">
+                  {{ showPassword ? '&#9676;' : '&#9678;' }}
+                </button>
+              </div>
             </div>
             <div class="field">
               <label for="confirm">Confirm</label>
-              <input id="confirm" v-model="confirmPassword" type="password"
-                placeholder="••••••••" :disabled="isSubmitting" required />
+              <div class="input-wrap">
+                <input id="confirm" v-model="confirmPassword"
+                  :type="showConfirmPassword ? 'text' : 'password'"
+                  placeholder="Repeat password" :disabled="isSubmitting" required />
+                <button type="button" class="eye-btn" @click="showConfirmPassword = !showConfirmPassword"
+                  :title="showConfirmPassword ? 'Hide' : 'Show'">
+                  {{ showConfirmPassword ? '&#9676;' : '&#9678;' }}
+                </button>
+              </div>
             </div>
           </div>
+
+          <!-- Strength meter -->
+          <div v-if="password.length > 0" class="strength-block">
+            <div class="strength-bar">
+              <div
+                v-for="i in 3" :key="i"
+                class="strength-seg"
+                :class="{ active: strength >= i }"
+              ></div>
+            </div>
+            <span class="strength-label" :class="`s${strength}`">{{ strengthLabel }}</span>
+          </div>
+
+          <!-- Password rules checklist -->
+          <ul v-if="password.length > 0" class="rules-list">
+            <li :class="{ ok: rules.length }">8+ characters</li>
+            <li :class="{ ok: rules.upper }">One uppercase letter</li>
+            <li :class="{ ok: rules.lower }">One lowercase letter</li>
+            <li :class="{ ok: rules.digit }">One number</li>
+            <li :class="{ ok: rules.special }">One special character</li>
+          </ul>
 
           <p v-if="errorMessage" class="error-msg" role="alert">{{ errorMessage }}</p>
 
@@ -220,5 +295,80 @@ input:disabled { opacity: 0.5; cursor: not-allowed; }
   .auth-illustration { display: none; }
   .auth-form-panel { padding: 32px 20px; }
   .fields-row { grid-template-columns: 1fr; }
+}
+
+/* Show/hide password */
+.input-wrap {
+  position: relative; display: flex; align-items: center;
+}
+
+.input-wrap input {
+  padding-right: 38px;
+}
+
+.eye-btn {
+  position: absolute; right: 10px;
+  background: none; border: none;
+  color: var(--ink-4); cursor: pointer;
+  font-size: 0.9rem; line-height: 1;
+  padding: 0; transition: color 0.18s;
+  font-family: inherit;
+}
+.eye-btn:hover { color: var(--ink-2); }
+
+/* Strength meter */
+.strength-block {
+  display: flex; align-items: center; gap: 8px; margin-top: -6px;
+}
+
+.strength-bar { display: flex; gap: 3px; flex: 1; }
+
+.strength-seg {
+  height: 3px; flex: 1;
+  background: var(--rule-2); border-radius: 1px;
+  transition: background 0.2s;
+}
+
+.strength-seg.active { background: var(--ink-4); }
+
+.strength-block .s1 .strength-seg.active { background: var(--danger); }
+.strength-block .s2 .strength-seg.active { background: var(--amber); }
+.strength-block .s3 .strength-seg.active { background: var(--ok); }
+
+.strength-label {
+  font-size: 0.68rem; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  min-width: 36px; text-align: right;
+  color: var(--ink-4);
+}
+.s1 { color: var(--danger) !important; }
+.s2 { color: var(--amber) !important; }
+.s3 { color: var(--ok) !important; }
+
+/* Rules checklist */
+.rules-list {
+  list-style: none; display: flex; flex-wrap: wrap;
+  gap: 5px 12px; margin-top: -4px;
+}
+
+.rules-list li {
+  font-size: 0.72rem; color: var(--ink-4);
+  padding-left: 14px; position: relative;
+  transition: color 0.18s;
+}
+
+.rules-list li::before {
+  content: '×';
+  position: absolute; left: 0;
+  color: var(--ink-4); font-size: 0.8rem;
+}
+
+.rules-list li.ok {
+  color: var(--ok);
+}
+
+.rules-list li.ok::before {
+  content: '✓';
+  color: var(--ok);
 }
 </style>

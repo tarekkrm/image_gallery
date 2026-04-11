@@ -188,7 +188,7 @@ watch(
           <MonkeyFigure pose="sit" :size="22" :color="userHasBananaed ? 'var(--amber)' : 'var(--ink-3)'" />
         </span>
         <span class="banana-count">{{ bananaCount }}</span>
-        <span class="banana-label">{{ userHasBananaed ? 'Appreciated' : 'Appreciate' }}</span>
+        <span class="banana-label">{{ userHasBananaed ? 'Liked' : 'Like' }}</span>
       </button>
       <p v-if="bananaError" class="err-text">{{ bananaError }}</p>
       <div v-if="likesOpen" class="social-block">

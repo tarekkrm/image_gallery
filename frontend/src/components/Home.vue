@@ -3,9 +3,9 @@ import { ref, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import axios from "axios";
 import { getImagePath } from "../http-api.ts";
+import MonkeyFigure from "./MonkeyFigure.vue";
 
 const router = useRouter();
-
 const images = ref<any[]>([]);
 const selectedId = ref<number>(0);
 const isLoading = ref(true);
@@ -15,26 +15,14 @@ const selectedImage = computed(() =>
   images.value.find((img) => img.id === selectedId.value) ?? null
 );
 
-/**
- * Marks an image as selected in the home page viewer.
- *
- * @param id identifier of the image to display
- */
-const selectImage = (id: number) => {
-  selectedId.value = id;
-};
+const selectImage = (id: number) => { selectedId.value = id; };
 
-/**
- * Loads the image list displayed on the home page hero viewer.
- */
 const loadHomeImages = async () => {
   try {
     const response = await axios.get("/images");
     if (response.status === 200) {
       images.value = response.data;
-      if (images.value.length > 0) {
-        selectedId.value = images.value[0].id;
-      }
+      if (images.value.length > 0) selectedId.value = images.value[0].id;
     }
   } catch (error) {
     console.error(error);
@@ -50,39 +38,55 @@ onMounted(loadHomeImages);
 <template>
   <div class="home-page">
 
-    <div v-if="isLoading" class="state-box">
-      <p>Loading images…</p>
+    <div v-if="isLoading" class="state">
+      <div class="state-icon">
+        <MonkeyFigure pose="sit" :size="56" color="var(--ink-4)" />
+      </div>
+      <p>Loading collection…</p>
     </div>
 
-    <div v-else-if="hasError" class="state-box error">
-      <p>Could not load images from server.</p>
+    <div v-else-if="hasError" class="state">
+      <MonkeyFigure pose="hang" :size="48" color="var(--danger)" :opacity="0.5" />
+      <p>Could not reach the server.</p>
     </div>
 
-    <div v-else-if="images.length === 0" class="state-box">
-      <p>No images available yet.</p>
-      <button @click="router.push('/upload')" class="btn-primary">Upload your first image</button>
+    <div v-else-if="images.length === 0" class="state">
+      <MonkeyFigure pose="wave" :size="64" color="var(--ink)" />
+      <h2>The collection is empty.</h2>
+      <p>Upload the first image.</p>
+      <button class="btn-primary" @click="router.push('/upload')">Upload Image</button>
     </div>
 
     <template v-else>
+
+      <!-- Hero header -->
+      <div class="hero">
+        <div class="hero-left">
+          <p class="hero-label">Image Laboratory</p>
+          <h1>MonkeyClat<br /><span>Collection</span></h1>
+          <p class="hero-count">{{ images.length }} works indexed</p>
+        </div>
+        <div class="hero-mark" aria-hidden="true">
+          <MonkeyFigure pose="sit" :size="96" color="var(--ink)" :opacity="0.08" />
+        </div>
+      </div>
+
+      <div class="divider-rule"></div>
+
       <div class="layout">
 
-        <!-- Sidebar: image list -->
+        <!-- Sidebar -->
         <aside class="sidebar">
-          <h2 class="sidebar-title">Images <span class="count-badge">{{ images.length }}</span></h2>
+          <div class="sidebar-top">
+            <span class="sidebar-label">Index</span>
+            <span class="count-tag">{{ images.length }}</span>
+          </div>
 
-          <!-- Mobile: dropdown fallback -->
-          <select
-            v-model.number="selectedId"
-            class="mobile-select"
-            aria-label="Select image"
-          >
-            <option v-for="img in images" :key="img.id" :value="img.id">
-              {{ img.name }}
-            </option>
+          <select v-model.number="selectedId" class="mobile-select">
+            <option v-for="img in images" :key="img.id" :value="img.id">{{ img.name }}</option>
           </select>
 
-          <!-- Desktop: scrollable list -->
-          <ul class="image-list" role="listbox" aria-label="Image list">
+          <ul class="image-list" role="listbox">
             <li
               v-for="img in images"
               :key="img.id"
@@ -92,7 +96,8 @@ onMounted(loadHomeImages);
               :aria-selected="img.id === selectedId"
               @click="selectImage(img.id)"
             >
-              <div class="thumb-preview">
+              <span class="item-index">#{{ String(img.id).padStart(3, '0') }}</span>
+              <div class="item-thumb">
                 <img :src="getImagePath(img.id)" :alt="img.name" loading="lazy" />
               </div>
               <span class="item-name">{{ img.name }}</span>
@@ -100,27 +105,32 @@ onMounted(loadHomeImages);
           </ul>
         </aside>
 
-        <!-- Main: image viewer -->
+        <!-- Viewer -->
         <main class="viewer">
-          <div class="viewer-inner" v-if="selectedImage">
+          <div v-if="selectedImage" class="viewer-inner">
+
             <div class="image-frame">
-              <img
-                :src="getImagePath(selectedId)"
-                :alt="selectedImage.name"
-                class="main-image"
-              />
+              <img :src="getImagePath(selectedId)" :alt="selectedImage.name" class="main-image" />
+              <div class="frame-tag">
+                <span>#{{ String(selectedId).padStart(3, '0') }}</span>
+              </div>
             </div>
-            <div class="viewer-footer">
-              <span class="image-name">{{ selectedImage.name }}</span>
-              <div class="footer-actions">
-                <button class="btn-secondary" @click="router.push('/gallery')">
-                  Open in gallery →
-                </button>
-                <a :href="getImagePath(selectedId)" :download="`${selectedImage.name}`" class="btn-primary">
-                  ⬇ Download
+
+            <div class="viewer-bar">
+              <div class="bar-left">
+                <span class="bar-name">{{ selectedImage.name }}</span>
+                <div v-if="selectedImage.keywords?.length > 0" class="bar-keywords">
+                  <span v-for="kw in selectedImage.keywords.slice(0,4)" :key="kw" class="kw">{{ kw }}</span>
+                </div>
+              </div>
+              <div class="bar-actions">
+                <button class="btn-ghost" @click="router.push('/gallery')">Open in Gallery</button>
+                <a :href="getImagePath(selectedId)" :download="selectedImage.name" class="btn-primary">
+                  Download
                 </a>
               </div>
             </div>
+
           </div>
         </main>
 
@@ -130,303 +140,278 @@ onMounted(loadHomeImages);
 </template>
 
 <style scoped>
-/* ── Page shell ── */
-.home-page {
-  width: 100%;
-  height: 100%;
-}
+.home-page { width: 100%; animation: emerge 0.3s ease; }
 
-.state-box {
+/* State */
+.state {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 16px; min-height: 55vh; text-align: center;
+}
+.state-icon { animation: monkey-float 4s ease-in-out infinite; }
+.state h2 { font-size: 1.4rem; }
+.state p  { color: var(--ink-3); font-size: 0.9rem; }
+
+/* Hero */
+.hero {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  min-height: 40vh;
-  color: var(--text-color);
-  opacity: 0.6;
-  font-size: 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 28px;
+  gap: 20px;
 }
 
-.state-box.error {
-  color: #ef4444;
-  opacity: 1;
+.hero-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin-bottom: 10px;
 }
 
-/* ── Two-column layout ── */
+.hero h1 {
+  font-size: clamp(2rem, 5vw, 3.2rem);
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.hero h1 span { color: var(--amber); }
+
+.hero-count {
+  margin-top: 10px;
+  font-size: 0.82rem;
+  color: var(--ink-3);
+}
+
+.hero-mark { flex-shrink: 0; margin-top: -8px; }
+
+.divider-rule { height: 1px; background: var(--rule); margin-bottom: 28px; }
+
+/* Layout */
 .layout {
   display: grid;
-  /* sidebar fixed width, viewer takes the rest */
-  grid-template-columns: 260px 1fr;
-  grid-template-rows: 1fr;
+  grid-template-columns: 240px 1fr;
   gap: 24px;
-  /* Fill the available viewport height (navbar ~61px, footer ~65px, padding ~32px) */
-  height: calc(100vh - 158px);
-  min-height: 400px;
+  height: calc(100vh - 320px);
+  min-height: 360px;
 }
 
-/* ── Sidebar ── */
+/* Sidebar */
 .sidebar {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-lg);
+  padding: 14px;
+  background: var(--white);
   overflow: hidden;
 }
 
-.sidebar-title {
-  font-size: 1rem;
-  font-weight: 700;
-  color: var(--text-color);
-  margin: 0;
+.sidebar-top {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
   flex-shrink: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rule);
 }
 
-.count-badge {
-  background: rgba(100, 108, 255, 0.15);
-  color: #646cff;
-  font-size: 0.75rem;
+.sidebar-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.count-tag {
+  font-size: 0.68rem;
   font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 20px;
+  color: var(--amber);
+  background: var(--amber-3);
+  border: 1px solid var(--amber-2);
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  font-family: "Courier New", monospace;
 }
 
-/* Scrollable list fills remaining sidebar height */
 .image-list {
   list-style: none;
-  margin: 0;
-  padding: 0;
   overflow-y: auto;
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  /* Custom thin scrollbar */
+  gap: 1px;
   scrollbar-width: thin;
-  scrollbar-color: rgba(100, 108, 255, 0.3) transparent;
 }
 
 .image-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 8px;
+  gap: 9px;
+  padding: 7px 8px;
+  border-radius: var(--r-sm);
   cursor: pointer;
-  border: 1px solid transparent;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s;
   flex-shrink: 0;
 }
 
-.image-item:hover {
-  background: rgba(100, 108, 255, 0.08);
+.image-item:hover { background: var(--paper); }
+.image-item.active { background: var(--amber-3); }
+
+.item-index {
+  font-family: "Courier New", monospace;
+  font-size: 0.66rem;
+  color: var(--ink-4);
+  flex-shrink: 0;
+  width: 28px;
 }
 
-.image-item.active {
-  background: rgba(100, 108, 255, 0.15);
-  border-color: rgba(100, 108, 255, 0.4);
-}
+.image-item.active .item-index { color: var(--amber); }
 
-.thumb-preview {
-  width: 40px;
-  height: 40px;
-  border-radius: 6px;
+.item-thumb {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-xs);
   overflow: hidden;
   flex-shrink: 0;
-  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--rule);
 }
 
-.thumb-preview img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
+.item-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 .item-name {
-  font-size: 0.85rem;
-  color: var(--text-color);
+  font-size: 0.78rem;
+  color: var(--ink-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  flex: 1;
 }
 
-.image-item.active .item-name {
-  color: #646cff;
-  font-weight: 600;
-}
+.image-item.active .item-name { color: var(--ink); font-weight: 600; }
 
-/* Mobile dropdown (hidden on desktop) */
-.mobile-select {
-  display: none;
-}
+.mobile-select { display: none; }
 
-/* ── Viewer ── */
-.viewer {
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.viewer-inner {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  gap: 12px;
-}
+/* Viewer */
+.viewer { display: flex; flex-direction: column; overflow: hidden; }
+.viewer-inner { display: flex; flex-direction: column; height: 100%; gap: 10px; }
 
 .image-frame {
-  flex: 1;
-  min-height: 0; /* critical: lets flex child shrink below content size */
+  flex: 1; min-height: 0;
+  position: relative;
+  background: var(--white);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-lg);
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  overflow: hidden;
 }
 
 .main-image {
-  /* Fill the frame without overflowing */
-  max-width: 100%;
-  max-height: 100%;
-  width: auto;
-  height: auto;
-  object-fit: contain;
-  border-radius: 8px;
-  display: block;
+  max-width: 100%; max-height: 100%;
+  object-fit: contain; display: block;
 }
 
-.viewer-footer {
+.frame-tag {
+  position: absolute;
+  top: 12px; left: 12px;
+  background: var(--paper);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-xs);
+  padding: 2px 8px;
+  font-family: "Courier New", monospace;
+  font-size: 0.68rem;
+  color: var(--ink-3);
+}
+
+.viewer-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  background: var(--white);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-lg);
+  padding: 12px 16px;
   flex-shrink: 0;
 }
 
-.image-name {
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--text-color);
+.bar-left { display: flex; flex-direction: column; gap: 5px; overflow: hidden; }
+
+.bar-name {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.footer-actions {
-  display: flex;
-  gap: 10px;
-  flex-shrink: 0;
-}
+.bar-keywords { display: flex; gap: 4px; flex-wrap: wrap; }
 
-/* ── Buttons ── */
-.btn-primary {
-  display: inline-block;
-  padding: 8px 16px;
-  background: #646cff;
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  font-size: 0.85rem;
+.kw {
+  font-size: 0.68rem;
   font-weight: 600;
-  cursor: pointer;
-  text-decoration: none;
-  transition: background 0.2s ease;
-  white-space: nowrap;
+  color: var(--ink-3);
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  text-transform: lowercase;
 }
 
-.btn-primary:hover {
-  background: #535bf2;
-}
+.bar-actions { display: flex; gap: 8px; flex-shrink: 0; }
 
-.btn-secondary {
-  padding: 8px 16px;
+/* Buttons */
+.btn-primary {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 18px;
+  background: var(--ink);
+  color: var(--paper);
+  border: none;
+  border-radius: var(--r-sm);
+  font-size: 0.82rem; font-weight: 600; letter-spacing: 0.01em;
+  cursor: pointer; text-decoration: none;
+  transition: opacity 0.18s, transform 0.15s;
+}
+.btn-primary:hover { opacity: 0.82; transform: translateY(-1px); color: var(--paper); }
+
+.btn-ghost {
+  padding: 8px 14px;
   background: transparent;
-  color: var(--text-color);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 8px;
-  font-size: 0.85rem;
+  color: var(--ink-2);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-sm);
+  font-size: 0.82rem; font-weight: 500;
   cursor: pointer;
-  transition: background 0.2s ease;
-  white-space: nowrap;
+  transition: color 0.18s, border-color 0.18s;
 }
+.btn-ghost:hover { color: var(--ink); border-color: var(--rule-3); }
 
-.btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.06);
-}
+/* Responsive */
+@media (max-width: 900px) { .layout { grid-template-columns: 190px 1fr; } }
 
-/* ── Responsive: tablet ── */
-@media (max-width: 900px) {
-  .layout {
-    grid-template-columns: 200px 1fr;
-    gap: 16px;
-    height: calc(100vh - 158px);
-  }
-
-  .thumb-preview {
-    width: 32px;
-    height: 32px;
-  }
-}
-
-/* ── Responsive: mobile ── */
 @media (max-width: 600px) {
-  .layout {
-    /* Stack vertically on mobile */
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
-    height: auto;
-    min-height: unset;
-  }
-
-  /* On mobile, sidebar becomes a compact header strip */
-  .sidebar {
-    overflow: visible;
-  }
-
-  /* Show dropdown, hide the list */
+  .layout { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; }
+  .sidebar { overflow: visible; }
   .mobile-select {
-    display: block;
-    width: 100%;
-    padding: 10px 12px;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.05);
-    color: var(--text-color);
-    font-size: 0.9rem;
-    cursor: pointer;
-    appearance: auto;
+    display: block; width: 100%;
+    padding: 9px 12px;
+    background: var(--white);
+    border: 1px solid var(--rule-2);
+    border-radius: var(--r-sm);
+    color: var(--ink);
+    font-size: 0.88rem; cursor: pointer;
   }
-
-  .image-list {
-    display: none;
-  }
-
-  /* Viewer fills the screen nicely below the dropdown */
-  .viewer {
-    min-height: 55vw;
-  }
-
-  .image-frame {
-    min-height: 55vw;
-  }
-
-  .viewer-footer {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .footer-actions {
-    width: 100%;
-  }
-
-  .btn-primary,
-  .btn-secondary {
-    flex: 1;
-    text-align: center;
-  }
+  .image-list { display: none; }
+  .viewer { min-height: 55vw; }
+  .viewer-bar { flex-direction: column; align-items: flex-start; }
+  .bar-actions { width: 100%; }
+  .btn-primary, .btn-ghost { flex: 1; text-align: center; justify-content: center; }
 }
 </style>

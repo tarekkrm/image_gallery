@@ -183,7 +183,8 @@ h2 {
 
 .hidden-input {
   position: absolute; inset: 0; opacity: 0;
-  width: 100%; height: 100%; cursor: pointer;
+  width: 100%; height: 100%;
+  pointer-events: none; /* click is triggered programmatically only */
 }
 .drop-zone.has-file .hidden-input { display: none; }
 

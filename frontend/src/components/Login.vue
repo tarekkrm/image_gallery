@@ -4,40 +4,37 @@ import { ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { setCurrentUser } from "../auth";
 import { loginUser } from "../http-api";
+import { useMonkeyParty } from "./useMonkeyParty";
+import MonkeyFigure from "./MonkeyFigure.vue";
 
 const router = useRouter();
-const route = useRoute();
+const route  = useRoute();
+const submitRef = ref<HTMLElement | null>(null);
+const { spawnMonkeys } = useMonkeyParty();
 
-const username = ref("");
-const password = ref("");
-const errorMessage = ref("");
-const isSubmitting = ref(false);
+const username      = ref("");
+const password      = ref("");
+const errorMessage  = ref("");
+const isSubmitting  = ref(false);
 
-/**
- * Submits the login form, persists the authenticated user locally, and redirects on success.
- */
 const handleLogin = async () => {
   if (!username.value || !password.value) {
     errorMessage.value = "Please fill in all fields.";
     return;
   }
-
   errorMessage.value = "";
   isSubmitting.value = true;
-
   try {
     const user = await loginUser(username.value, password.value);
     setCurrentUser(user);
-
-    const redirectTarget =
-      typeof route.query.redirect === "string" ? route.query.redirect : "/profile";
-    await router.push(redirectTarget);
+    if (submitRef.value) spawnMonkeys(submitRef.value, 7);
+    const target = typeof route.query.redirect === "string" ? route.query.redirect : "/profile";
+    setTimeout(() => router.push(target), 380);
   } catch (error: unknown) {
     if (axios.isAxiosError(error) && error.response?.status === 401) {
       errorMessage.value = "Invalid credentials. Please try again.";
     } else {
       errorMessage.value = "Unable to sign in right now.";
-      console.error("Login error:", error);
     }
   } finally {
     isSubmitting.value = false;
@@ -46,155 +43,208 @@ const handleLogin = async () => {
 </script>
 
 <template>
-  <div class="login-wrapper">
-    <div class="login-card">
-      <h2>Welcome Back</h2>
-      <p class="subtitle">Please enter your details</p>
+  <div class="auth-page">
 
-      <form @submit.prevent="handleLogin">
-        <div class="form-group">
-          <label for="username">Username</label>
-          <input 
-            id="username"
-            v-model="username" 
-            type="text" 
-            placeholder="Enter your username"
-            required
-          />
+    <!-- Left illustration panel -->
+    <div class="auth-illustration" aria-hidden="true">
+      <div class="illus-inner">
+        <div class="illus-label">MonkeyClat</div>
+        <div class="illus-monkey">
+          <MonkeyFigure pose="hang" :size="140" color="var(--ink)" :opacity="0.9" />
         </div>
-
-        <div class="form-group">
-          <label for="password">Password</label>
-          <input 
-            id="password"
-            v-model="password" 
-            type="password" 
-            placeholder="••••••••"
-            required
-          />
-        </div>
-
-        <p v-if="errorMessage" class="error-text">{{ errorMessage }}</p>
-
-        <button type="submit" class="login-btn" :disabled="isSubmitting">
-          {{ isSubmitting ? "Signing in..." : "Sign In" }}
-        </button>
-      </form>
-
-      <div class="register-section">
-        <span>Don't have an account?</span>
-        <router-link to="/register" class="register-link">Create one now</router-link>
+        <div class="illus-tagline">Image Laboratory</div>
       </div>
     </div>
+
+    <!-- Right form panel -->
+    <div class="auth-form-panel">
+      <div class="auth-form-inner">
+
+        <div class="form-header">
+          <h2>Sign In</h2>
+          <p>Access the collection</p>
+        </div>
+
+        <form @submit.prevent="handleLogin" class="form">
+
+          <div class="field">
+            <label for="username">Username</label>
+            <input id="username" v-model="username" type="text"
+              placeholder="Enter your username" autocomplete="username" required />
+          </div>
+
+          <div class="field">
+            <label for="password">Password</label>
+            <input id="password" v-model="password" type="password"
+              placeholder="Enter your password" autocomplete="current-password" required />
+          </div>
+
+          <p v-if="errorMessage" class="error-msg" role="alert">{{ errorMessage }}</p>
+
+          <button ref="submitRef" type="submit" class="btn-submit" :disabled="isSubmitting">
+            <span v-if="isSubmitting" class="spinner"></span>
+            {{ isSubmitting ? "Signing in…" : "Sign In" }}
+          </button>
+
+        </form>
+
+        <div class="form-footer">
+          <span>No account?</span>
+          <router-link to="/register">Create one</router-link>
+        </div>
+
+      </div>
+    </div>
+
   </div>
 </template>
 
 <style scoped>
-.login-wrapper {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 80vh;
-  padding: 20px;
+.auth-page {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: calc(100vh - 200px);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-xl);
+  overflow: hidden;
+  animation: emerge 0.3s ease;
+  background: var(--white);
 }
 
-.login-card {
-  background: rgba(255, 255, 255, 0.05);
-  padding: 40px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  width: 100%;
-  max-width: 400px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+/* Illustration panel */
+.auth-illustration {
+  background: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px;
+  position: relative;
+  overflow: hidden;
 }
+
+.illus-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  text-align: center;
+}
+
+.illus-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(240, 235, 224, 0.5);
+}
+
+.illus-monkey {
+  animation: monkey-float 6s ease-in-out infinite;
+}
+
+.illus-tagline {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(240, 235, 224, 0.35);
+}
+
+/* Form panel */
+.auth-form-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px;
+}
+
+.auth-form-inner {
+  width: 100%;
+  max-width: 340px;
+}
+
+.form-header { margin-bottom: 32px; }
 
 h2 {
-  margin: 0 0 8px;
-  text-align: center;
-  color: #fff;
+  font-size: 1.8rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  margin-bottom: 6px;
 }
 
-.subtitle {
-  text-align: center;
-  color: #9ca3af;
-  margin-bottom: 30px;
-  font-size: 0.9em;
-}
+p { font-size: 0.88rem; color: var(--ink-3); }
 
-.form-group {
-  margin-bottom: 20px;
-  text-align: left;
-}
+/* Form */
+.form { display: flex; flex-direction: column; gap: 18px; }
+
+.field { display: flex; flex-direction: column; gap: 7px; }
 
 label {
-  display: block;
-  margin-bottom: 8px;
-  font-size: 0.85em;
-  color: #d1d5db;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
 }
 
 input {
   width: 100%;
-  padding: 12px;
-  border-radius: 6px;
-  border: 1px solid #4b5563;
-  background: #1f2937;
-  color: white;
-  box-sizing: border-box;
-}
-
-input:focus {
+  padding: 11px 14px;
+  background: var(--paper);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-sm);
+  color: var(--ink);
+  font-size: 0.9rem;
+  transition: border-color 0.18s, box-shadow 0.18s;
   outline: none;
-  border-color: #646cff;
-  ring: 2px solid #646cff;
 }
 
-.error-text {
-  color: #ef4444;
-  font-size: 0.8em;
-  margin-bottom: 15px;
-  text-align: center;
+input::placeholder { color: var(--ink-4); }
+input:focus { border-color: var(--ink); box-shadow: 0 0 0 3px var(--amber-3); }
+
+.error-msg {
+  font-size: 0.82rem;
+  color: var(--danger);
+  background: var(--danger-2);
+  border: 1px solid rgba(168, 50, 40, 0.18);
+  border-radius: var(--r-sm);
+  padding: 10px 13px;
 }
 
-.login-btn {
-  width: 100%;
-  padding: 12px;
-  background-color: #646cff;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  font-weight: 600;
+.btn-submit {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; padding: 13px;
+  background: var(--ink); color: var(--paper);
+  border: none; border-radius: var(--r-sm);
+  font-size: 0.88rem; font-weight: 700;
+  letter-spacing: 0.03em; text-transform: uppercase;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: opacity 0.18s, transform 0.15s;
+  margin-top: 4px;
+}
+.btn-submit:hover:not(:disabled) { opacity: 0.82; transform: translateY(-1px); }
+.btn-submit:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+.spinner {
+  width: 13px; height: 13px;
+  border: 2px solid rgba(240,235,224,0.3);
+  border-top-color: var(--paper);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite; flex-shrink: 0;
 }
 
-.login-btn:hover {
-  background-color: #535bf2;
+.form-footer {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  margin-top: 24px;
+  font-size: 0.84rem; color: var(--ink-3);
 }
+.form-footer a { color: var(--amber); font-weight: 600; }
+.form-footer a:hover { opacity: 0.7; }
 
-.login-btn:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
-}
-
-.register-section {
-  margin-top: 25px;
-  text-align: center;
-  font-size: 0.85em;
-}
-
-.register-section span {
-  color: #9ca3af;
-  margin-right: 5px;
-}
-
-.register-link {
-  color: #646cff;
-  text-decoration: none;
-  font-weight: 600;
-}
-
-.register-link:hover {
-  text-decoration: underline;
+@media (max-width: 720px) {
+  .auth-page { grid-template-columns: 1fr; }
+  .auth-illustration { display: none; }
+  .auth-form-panel { padding: 32px 20px; }
 }
 </style>

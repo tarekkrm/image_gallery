@@ -2,19 +2,28 @@
 import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { RouterLink, RouterView } from "vue-router";
-import { currentUser, isAuthenticated, logoutCurrentUser, restoreSessionUser } from "./auth";
+import {
+  currentUser,
+  isAuthenticated,
+  logoutCurrentUser,
+  restoreSessionUser,
+} from "./auth";
 import MonkeyBackground from "./components/MonkeyBackground.vue";
 import MonkeyFigure from "./components/MonkeyFigure.vue";
 import { useMonkeyParty } from "./components/useMonkeyParty";
 
 const isMenuOpen = ref(false);
-const mascotRef  = ref<HTMLElement | null>(null);
+const mascotRef = ref<HTMLElement | null>(null);
 const isMascotActive = ref(false);
 const router = useRouter();
 const { spawnMonkeys } = useMonkeyParty();
 
-const toggleMenu = () => { isMenuOpen.value = !isMenuOpen.value; };
-const closeMenu  = () => { isMenuOpen.value = false; };
+const toggleMenu = () => {
+  isMenuOpen.value = !isMenuOpen.value;
+};
+const closeMenu = () => {
+  isMenuOpen.value = false;
+};
 
 /**
  * Signs the current user out and redirects them to the login page.
@@ -32,21 +41,23 @@ const activateMascot = () => {
   if (isMascotActive.value || !mascotRef.value) return;
   isMascotActive.value = true;
   spawnMonkeys(mascotRef.value, 6);
-  setTimeout(() => { isMascotActive.value = false; }, 1000);
+  setTimeout(() => {
+    isMascotActive.value = false;
+  }, 1000);
 };
 
-onMounted(() => { void restoreSessionUser(); });
+onMounted(() => {
+  void restoreSessionUser();
+});
 </script>
 
 <template>
   <div class="app-shell">
-
     <!-- Atmospheric background layer -->
     <MonkeyBackground />
 
     <header class="navbar">
       <div class="nav-inner">
-
         <!-- Logo -->
         <RouterLink to="/" class="logo" @click="closeMenu">
           <MonkeyFigure pose="sit" :size="28" color="var(--ink)" />
@@ -54,7 +65,11 @@ onMounted(() => { void restoreSessionUser(); });
         </RouterLink>
 
         <!-- Mobile toggle -->
-        <button class="menu-toggle" @click="toggleMenu" :aria-expanded="isMenuOpen">
+        <button
+          class="menu-toggle"
+          @click="toggleMenu"
+          :aria-expanded="isMenuOpen"
+        >
           <span :class="['bar', { open: isMenuOpen }]"></span>
           <span :class="['bar', { open: isMenuOpen }]"></span>
           <span :class="['bar', { open: isMenuOpen }]"></span>
@@ -62,9 +77,19 @@ onMounted(() => { void restoreSessionUser(); });
 
         <!-- Links -->
         <nav class="nav-links" :class="{ 'is-open': isMenuOpen }">
-          <RouterLink to="/" class="nav-item" @click="closeMenu">Home</RouterLink>
-          <RouterLink to="/gallery" class="nav-item" @click="closeMenu">Gallery</RouterLink>
-          <RouterLink v-if="isAuthenticated" to="/upload" class="nav-item" @click="closeMenu">Upload</RouterLink>
+          <RouterLink to="/" class="nav-item" @click="closeMenu"
+            >Home</RouterLink
+          >
+          <RouterLink to="/gallery" class="nav-item" @click="closeMenu"
+            >Gallery</RouterLink
+          >
+          <RouterLink
+            v-if="isAuthenticated"
+            to="/upload"
+            class="nav-item"
+            @click="closeMenu"
+            >Upload</RouterLink
+          >
 
           <div class="nav-flex" />
 
@@ -74,12 +99,20 @@ onMounted(() => { void restoreSessionUser(); });
             class="nav-item nav-user"
             @click="closeMenu"
           >
-            <span class="user-initial">{{ currentUser?.username?.charAt(0).toUpperCase() }}</span>
+            <span class="user-initial">{{
+              currentUser?.username?.charAt(0).toUpperCase()
+            }}</span>
             {{ currentUser?.username }}
           </RouterLink>
-          <RouterLink v-else to="/login" class="nav-item" @click="closeMenu">Sign In</RouterLink>
+          <RouterLink v-else to="/login" class="nav-item" @click="closeMenu"
+            >Sign In</RouterLink
+          >
 
-          <button v-if="isAuthenticated" class="nav-item nav-out" @click="handleLogout">
+          <button
+            v-if="isAuthenticated"
+            class="nav-item nav-out"
+            @click="handleLogout"
+          >
             Sign Out
           </button>
         </nav>
@@ -106,11 +139,7 @@ onMounted(() => { void restoreSessionUser(); });
       title="MonkeyClat mascot"
       aria-label="MonkeyClat mascot — click me"
     >
-      <MonkeyFigure
-        pose="wave"
-        :size="30"
-        color="var(--white)"
-      />
+      <MonkeyFigure pose="wave" :size="30" color="var(--white)" />
     </button>
 
     <footer class="footer">
@@ -176,7 +205,9 @@ onMounted(() => { void restoreSessionUser(); });
   flex: 1;
 }
 
-.nav-flex { flex: 1; }
+.nav-flex {
+  flex: 1;
+}
 
 .nav-item {
   padding: 6px 12px;
@@ -193,7 +224,10 @@ onMounted(() => { void restoreSessionUser(); });
   font-family: inherit;
 }
 
-.nav-item:hover { color: var(--ink); opacity: 1; }
+.nav-item:hover {
+  color: var(--ink);
+  opacity: 1;
+}
 
 .router-link-active.nav-item {
   color: var(--ink);
@@ -225,7 +259,12 @@ onMounted(() => { void restoreSessionUser(); });
   border-radius: var(--r-sm);
 }
 
-.nav-out:hover { color: var(--danger); border-color: var(--danger); background: var(--danger-2); opacity: 1; }
+.nav-out:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: var(--danger-2);
+  opacity: 1;
+}
 
 /* Mobile toggle */
 .menu-toggle {
@@ -252,9 +291,16 @@ onMounted(() => { void restoreSessionUser(); });
   transform-origin: center;
 }
 
-.bar.open:nth-child(1) { transform: translateY(5.5px) rotate(45deg); }
-.bar.open:nth-child(2) { opacity: 0; transform: scaleX(0); }
-.bar.open:nth-child(3) { transform: translateY(-5.5px) rotate(-45deg); }
+.bar.open:nth-child(1) {
+  transform: translateY(5.5px) rotate(45deg);
+}
+.bar.open:nth-child(2) {
+  opacity: 0;
+  transform: scaleX(0);
+}
+.bar.open:nth-child(3) {
+  transform: translateY(-5.5px) rotate(-45deg);
+}
 
 /* Page rule */
 .page-rule {
@@ -290,7 +336,9 @@ onMounted(() => { void restoreSessionUser(); });
   cursor: pointer;
   z-index: 900;
   box-shadow: var(--shadow);
-  transition: transform 0.2s, box-shadow 0.2s;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
 }
 
 .mascot:hover {
@@ -318,26 +366,41 @@ onMounted(() => { void restoreSessionUser(); });
   z-index: 1;
 }
 
-.footer-mark { display: flex; align-items: center; }
+.footer-mark {
+  display: flex;
+  align-items: center;
+}
 
 /* Transitions */
 .page-enter-active,
 .page-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
 }
-.page-enter-from { opacity: 0; transform: translateY(6px); }
-.page-leave-to   { opacity: 0; }
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.page-leave-to {
+  opacity: 0;
+}
 
 /* Mobile */
 @media (max-width: 768px) {
-  .menu-toggle { display: flex; }
-  .nav-flex { display: none; }
+  .menu-toggle {
+    display: flex;
+  }
+  .nav-flex {
+    display: none;
+  }
 
   .nav-links {
     display: none;
     position: absolute;
     top: 59px;
-    left: 0; right: 0;
+    left: 0;
+    right: 0;
     flex-direction: column;
     align-items: stretch;
     background: var(--paper);
@@ -352,6 +415,9 @@ onMounted(() => { void restoreSessionUser(); });
     animation: emerge 0.18s ease;
   }
 
-  .nav-item { padding: 11px 14px; font-size: 0.88rem; }
+  .nav-item {
+    padding: 11px 14px;
+    font-size: 0.88rem;
+  }
 }
 </style>

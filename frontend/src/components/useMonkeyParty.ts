@@ -45,8 +45,9 @@ export function useMonkeyParty() {
     const cy = rect.top + rect.height / 2;
 
     for (let i = 0; i < count; i++) {
-      const svg = SPRITES[Math.floor(Math.random() * SPRITES.length)] ?? MONKEY_SVG;
-      const el = document.createElement('div');
+      const svg =
+        SPRITES[Math.floor(Math.random() * SPRITES.length)] ?? MONKEY_SVG;
+      const el = document.createElement("div");
 
       const dx = (Math.random() - 0.5) * 280;
       const dy = -(Math.random() * 180 + 60);
@@ -55,7 +56,7 @@ export function useMonkeyParty() {
       const delay = i * 55;
       const duration = 950 + Math.random() * 450;
 
-      const clr = Math.random() > 0.65 ? '#C08B2A' : '#1A1714';
+      const clr = Math.random() > 0.65 ? "#C08B2A" : "#1A1714";
 
       el.innerHTML = svg;
       el.style.cssText = `
@@ -78,7 +79,7 @@ export function useMonkeyParty() {
         setTimeout(() => {
           el.style.transition = `transform ${duration}ms cubic-bezier(0.22, 1, 0.36, 1), opacity ${duration * 0.42}ms ease ${duration * 0.58}ms`;
           el.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${rot}deg) scale(0.25)`;
-          el.style.opacity = '0';
+          el.style.opacity = "0";
         }, delay);
       });
 

@@ -42,27 +42,26 @@ export function useMonkeyParty() {
   const spawnMonkeys = (originEl: HTMLElement, count = 5) => {
     const rect = originEl.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
-    const cy = rect.top  + rect.height / 2;
+    const cy = rect.top + rect.height / 2;
 
     for (let i = 0; i < count; i++) {
-      const svg   = SPRITES[Math.floor(Math.random() * SPRITES.length)];
-      const el    = document.createElement('div');
+      const svg = SPRITES[Math.floor(Math.random() * SPRITES.length)] ?? MONKEY_SVG;
+      const el = document.createElement('div');
 
-      const dx       = (Math.random() - 0.5) * 280;
-      const dy       = -(Math.random() * 180 + 60);
-      const rot      = (Math.random() - 0.5) * 60;
-      const size     = Math.random() * 18 + 24;
-      const delay    = i * 55;
+      const dx = (Math.random() - 0.5) * 280;
+      const dy = -(Math.random() * 180 + 60);
+      const rot = (Math.random() - 0.5) * 60;
+      const size = Math.random() * 18 + 24;
+      const delay = i * 55;
       const duration = 950 + Math.random() * 450;
 
-      // Amber or ink colour
       const clr = Math.random() > 0.65 ? '#C08B2A' : '#1A1714';
 
       el.innerHTML = svg;
       el.style.cssText = `
         position: fixed;
         left: ${cx}px;
-        top:  ${cy}px;
+        top: ${cy}px;
         width: ${size}px;
         height: ${size * 1.25}px;
         color: ${clr};
@@ -78,8 +77,8 @@ export function useMonkeyParty() {
       requestAnimationFrame(() => {
         setTimeout(() => {
           el.style.transition = `transform ${duration}ms cubic-bezier(0.22, 1, 0.36, 1), opacity ${duration * 0.42}ms ease ${duration * 0.58}ms`;
-          el.style.transform  = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${rot}deg) scale(0.25)`;
-          el.style.opacity    = '0';
+          el.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${rot}deg) scale(0.25)`;
+          el.style.opacity = '0';
         }, delay);
       });
 
@@ -87,19 +86,16 @@ export function useMonkeyParty() {
     }
   };
 
-  /**
-   * Celebration burst from the screen center.
-   *
-   * @param count number of sprites (default 10)
-   */
   const spawnCelebration = (count = 10) => {
     const fakeEl = {
       getBoundingClientRect: () => ({
         left: window.innerWidth / 2 - 1,
-        top:  window.innerHeight / 2 - 1,
-        width: 2, height: 2,
+        top: window.innerHeight / 2 - 1,
+        width: 2,
+        height: 2,
       }),
     } as HTMLElement;
+
     spawnMonkeys(fakeEl, count);
   };
 

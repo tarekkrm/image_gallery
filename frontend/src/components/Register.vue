@@ -6,7 +6,6 @@ import { useMonkeyParty } from './useMonkeyParty';
 import MonkeyFigure from './MonkeyFigure.vue';
 
 const router = useRouter();
-const submitRef = ref<HTMLElement | null>(null);
 const { spawnCelebration } = useMonkeyParty();
 
 const username       = ref('');
@@ -98,7 +97,7 @@ const handleRegister = async () => {
 
           <p v-if="errorMessage" class="error-msg" role="alert">{{ errorMessage }}</p>
 
-          <button ref="submitRef" type="submit" class="btn-submit" :disabled="isSubmitting">
+          <button type="submit" class="btn-submit" :disabled="isSubmitting">
             <span v-if="isSubmitting" class="spinner"></span>
             {{ isSubmitting ? 'Creating account…' : 'Create Account' }}
           </button>

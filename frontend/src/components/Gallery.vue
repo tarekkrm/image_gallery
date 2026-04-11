@@ -142,6 +142,7 @@ onMounted(async () => { images.value = await getAllImages(); });
                 <option value="rgb">RGB</option>
                 <option value="hsv">HSV</option>
                 <option value="gradient">Gradient</option>
+                <option value="hog">Hog</option>
               </select>
             </div>
             <div class="ctrl">

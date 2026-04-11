@@ -1,42 +1,42 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import axios from 'axios';
+import { ref } from "vue";
+import { addImageComment } from "../http-api";
 
-// On reçoit l'ID de l'image en "prop" pour savoir où poster
 const props = defineProps<{
-  imageId: number | string
+  imageId: number | string;
 }>();
 
-// On définit un événement pour prévenir le parent qu'un commentaire a été ajouté
-const emit = defineEmits(['comment-added']);
+const emit = defineEmits<{
+  (e: "comment-added"): void;
+}>();
 
-const content = ref('');
+const content = ref("");
 const isSubmitting = ref(false);
-const message = ref({ text: '', type: '' });
+const message = ref({ text: "", type: "" });
 
 const submitComment = async () => {
   if (!content.value.trim()) return;
 
   isSubmitting.value = true;
-  message.value = { text: '', type: '' };
+  message.value = { text: "", type: "" };
 
   try {
-    await axios.post(`/images/${props.imageId}/comments`, {
-      content: content.value
-    });
+    await addImageComment(Number(props.imageId), content.value.trim());
 
-    // Succès
-    message.value = { text: 'Comment posted!', type: 'success' };
-    content.value = ''; // On vide le champ
-    
-    // On prévient le parent (pour rafraîchir la liste des commentaires par ex)
-    emit('comment-added');
+    message.value = { text: "Comment posted!", type: "success" };
+    content.value = "";
+    emit("comment-added");
 
   } catch (error: any) {
     if (error.response?.status === 401) {
-      message.value = { text: 'Please log in to comment.', type: 'error' };
+      message.value = { text: "Please log in to comment.", type: "error" };
+    } else if (error.response?.status === 400) {
+      message.value = {
+        text: error.response?.data || "Your comment could not be posted.",
+        type: "error",
+      };
     } else {
-      message.value = { text: 'Failed to post comment.', type: 'error' };
+      message.value = { text: "Failed to post comment.", type: "error" };
     }
   } finally {
     isSubmitting.value = false;

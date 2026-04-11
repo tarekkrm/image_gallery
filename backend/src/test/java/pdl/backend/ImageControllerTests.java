@@ -416,4 +416,26 @@ public class ImageControllerTests {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0]").value(1));
   }
+
+  @Test
+  public void getLikeUsersShouldReturnSuccess() throws Exception {
+    when(imageDAO.retrieve(1L)).thenReturn(Optional.of(image));
+    when(imageDAO.getLikeUsers(1L))
+        .thenReturn(List.of(new ImageLikeUserView(1L, "alice"), new ImageLikeUserView(2L, "bob")));
+
+    this.mockMvc
+        .perform(get("/images/1/likes/users"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$", hasSize(2)))
+        .andExpect(jsonPath("$[0].username").value("alice"))
+        .andExpect(jsonPath("$[1].username").value("bob"));
+  }
+
+  @Test
+  public void getLikeUsersShouldReturnNotFound() throws Exception {
+    when(imageDAO.retrieve(404L)).thenReturn(Optional.empty());
+
+    this.mockMvc.perform(get("/images/404/likes/users")).andExpect(status().isNotFound());
+    verify(imageDAO, never()).getLikeUsers(anyLong());
+  }
 }

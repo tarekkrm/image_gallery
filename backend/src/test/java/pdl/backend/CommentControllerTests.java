@@ -1,8 +1,13 @@
 package pdl.backend;
 
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -71,6 +76,33 @@ public class CommentControllerTests {
   }
 
   @Test
+  public void getCommentsShouldReturnOrderedCommentsWithAuthors() throws Exception {
+    Mockito.when(commentDao.findDetailedByImageId(1L))
+        .thenReturn(
+            List.of(
+                new ImageCommentView(
+                    2L, 2L, 1L, "bob", "Newest", LocalDateTime.of(2026, 4, 10, 10, 45)),
+                new ImageCommentView(
+                    1L, 1L, 1L, "alice", "Older", LocalDateTime.of(2026, 4, 9, 9, 15))));
+
+    mockMvc
+        .perform(get("/images/1/comments"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$", hasSize(2)))
+        .andExpect(jsonPath("$[0].authorName").value("bob"))
+        .andExpect(jsonPath("$[0].content").value("Newest"))
+        .andExpect(jsonPath("$[1].authorName").value("alice"));
+  }
+
+  @Test
+  public void getCommentsShouldReturnNotFoundWhenImageDoesNotExist() throws Exception {
+    Mockito.when(imageDao.retrieve(999L)).thenReturn(Optional.empty());
+
+    mockMvc.perform(get("/images/999/comments")).andExpect(status().isNotFound());
+    Mockito.verify(commentDao, Mockito.never()).findDetailedByImageId(999L);
+  }
+
+  @Test
   public void addCommentShouldReturnUnauthorizedWhenNotLoggedIn() throws Exception {
     mockMvc
         .perform(
@@ -89,5 +121,18 @@ public class CommentControllerTests {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"content\": \"   \"}"))
         .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  public void addCommentShouldReturnNotFoundWhenImageDoesNotExist() throws Exception {
+    Mockito.when(imageDao.retrieve(404L)).thenReturn(Optional.empty());
+
+    mockMvc
+        .perform(
+            post("/images/404/comments")
+                .session(authenticatedSession(1L))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"content\": \"Missing image\"}"))
+        .andExpect(status().isNotFound());
   }
 }
